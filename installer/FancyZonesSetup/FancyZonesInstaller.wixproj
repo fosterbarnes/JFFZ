@@ -1,0 +1,23 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <PerUser Condition="'$(PerUser)' == ''">false</PerUser>
+    <Version Condition="'$(Version)' == ''">0.0.1.0</Version>
+    <DefineConstants>Version=$(Version);PerUser=$(PerUser)</DefineConstants>
+    <Name>FancyZonesStandaloneInstaller</Name>
+    <OutputName>FancyZonesSetup-$(Version)-$(Platform)</OutputName>
+    <OutputType>Package</OutputType>
+    <OutputPath>$(Platform)\$(Configuration)</OutputPath>
+    <IntermediateOutputPath>obj\$(Platform)\$(Configuration)</IntermediateOutputPath>
+    <SuppressIces>ICE03;ICE91</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="FancyZones.wxs" />
+    <Compile Include="FancyZonesPayload.wxs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,77 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <?include $(sys.CURRENTDIR)\FancyZonesCommon.wxi?>
+
+  <Package Name="FancyZones" Language="1033" Version="$(var.Version)"
+           Manufacturer="Microsoft Corporation" Scope="$(var.InstallScope)"
+           UpgradeCode="2B6FD4F8-6F1C-4E12-9A2C-0C3D9D9D5F5B">
+    <MajorUpgrade DowngradeErrorMessage="A later version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="ARPPRODUCTICON" Value="fancyzones.exe" />
+    <Icon Id="fancyzones.exe" SourceFile="$(var.BinDir)svgs\icon.ico" />
+
+    <UI>
+      <ui:WixUI Id="WixUI_InstallDir" />
+    </UI>
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.RepoDir)installer\License.rtf" />
+
+    <Feature Id="FancyZonesFeature" Title="FancyZones" AllowAdvertise="no" TypicalDefault="install" AllowAbsent="no">
+      <ComponentGroupRef Id="FancyZonesCoreComponentGroup" />
+      <ComponentGroupRef Id="FancyZonesPayloadComponentGroup" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="$(var.DefaultInstallDir)">
+      <Directory Id="INSTALLFOLDER" Name="FancyZones">
+        <Directory Id="WinUI3AppsInstallFolder" Name="WinUI3Apps" />
+        <Directory Id="SvgsFolder" Name="svgs" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="FancyZones" />
+    </StandardDirectory>
+  </Fragment>
+
+  <Fragment>
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="FancyZonesInstallMarker">
+        <RegistryKey Root="$(var.RegistryScope)" Key="Software\Microsoft\FancyZones\components">
+          <RegistryValue Name="installed" Type="integer" Value="1" KeyPath="yes" />
+        </RegistryKey>
+        <RemoveFolder Id="RemoveFancyZonesInstallFolder" On="uninstall" />
+      </Component>
+      <Component Id="FancyZonesLicense" Guid="D12E5B6E-7C7C-4D92-8A8D-3EA0E13C0C11">
+        <RegistryKey Root="$(var.RegistryScope)" Key="Software\Microsoft\FancyZones\components">
+          <RegistryValue Name="license" Type="string" Value="" KeyPath="yes" />
+        </RegistryKey>
+        <File Id="FancyZonesLicenseFile" Source="$(var.RepoDir)installer\License.rtf" />
+      </Component>
+      <Component Id="FancyZonesNotice" Guid="E2316C7F-8D8D-4EA3-9B9E-4FB1F24D1D22">
+        <RegistryKey Root="$(var.RegistryScope)" Key="Software\Microsoft\FancyZones\components">
+          <RegistryValue Name="notice" Type="string" Value="" KeyPath="yes" />
+        </RegistryKey>
+        <File Id="FancyZonesNoticeFile" Source="$(var.RepoDir)Notice.md" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="ApplicationProgramsFolder">
+      <Component Id="FancyZonesStartMenuShortcut">
+        <Shortcut Id="FancyZonesStartMenuShortcut" Name="FancyZones" Description="FancyZones window layout manager"
+                  Target="[!FancyZonesExe]" Icon="fancyzones.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="RemoveFancyZonesStartMenuFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\FancyZones" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="FancyZonesCoreComponentGroup">
+      <ComponentRef Id="FancyZonesInstallMarker" />
+      <ComponentRef Id="FancyZonesLicense" />
+      <ComponentRef Id="FancyZonesNotice" />
+      <ComponentRef Id="FancyZonesStartMenuShortcut" />
+    </ComponentGroup>
+  </Fragment>
+</Wix>

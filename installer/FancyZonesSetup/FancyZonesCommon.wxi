@@ -1,0 +1,20 @@
+<Include>
+  <?define RepoDir="$(var.ProjectDir)..\..\" ?>
+  <?if $(var.Platform) = x64?>
+    <?define BinDir="$(var.RepoDir)x64\$(var.Configuration)\" ?>
+    <?define PlatformProgramFiles="[ProgramFiles64Folder]" ?>
+  <?else?>
+    <?define BinDir="$(var.RepoDir)ARM64\$(var.Configuration)\" ?>
+    <?define PlatformProgramFiles="[ProgramFiles64Folder]" ?>
+  <?endif?>
+
+  <?if $(var.PerUser) = "true"?>
+    <?define DefaultInstallDir="LocalAppDataFolder" ?>
+    <?define RegistryScope="HKCU" ?>
+    <?define InstallScope="perUser" ?>
+  <?else?>
+    <?define DefaultInstallDir="ProgramFiles64Folder" ?>
+    <?define RegistryScope="HKLM" ?>
+    <?define InstallScope="perMachine" ?>
+  <?endif?>
+</Include>

@@ -1,0 +1,54 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <?include $(sys.CURRENTDIR)\FancyZonesCommon.wxi?>
+
+  <Fragment>
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="FancyZonesExeComponent">
+        <File Id="FancyZonesExe" Source="$(var.BinDir)FancyZones.exe" Checksum="yes" />
+      </Component>
+      <Component Id="FancyZonesModuleComponent">
+        <File Id="FancyZonesModuleInterface" Source="$(var.BinDir)PowerToys.FancyZonesModuleInterface.dll" />
+      </Component>
+      <Component Id="FancyZonesPowertoyComponent">
+        <File Id="FancyZonesPowertoy" Source="$(var.BinDir)PowerToys.FancyZones.exe" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="SvgsFolder">
+      <Component Id="FancyZonesIconComponent">
+        <File Id="FancyZonesIcon" Source="$(var.BinDir)svgs\icon.ico" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="WinUI3AppsInstallFolder">
+      <Component Id="FancyZonesSettingsExeComponent">
+        <File Id="FancyZonesSettingsExe" Source="$(var.BinDir)WinUI3Apps\PowerToys.Settings.exe" />
+      </Component>
+      <Component Id="FancyZonesEditorExeComponent">
+        <File Id="FancyZonesEditorExe" Source="$(var.BinDir)PowerToys.FancyZonesEditor.exe" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="FancyZonesPayloadComponentGroup">
+      <ComponentRef Id="FancyZonesExeComponent" />
+      <ComponentRef Id="FancyZonesModuleComponent" />
+      <ComponentRef Id="FancyZonesPowertoyComponent" />
+      <ComponentRef Id="FancyZonesIconComponent" />
+      <ComponentRef Id="FancyZonesSettingsExeComponent" />
+      <ComponentRef Id="FancyZonesEditorExeComponent" />
+      <Files Include="$(var.BinDir)*.dll">
+        <Exclude Files="$(var.BinDir)PowerToys.*ModuleInterface.dll" />
+      </Files>
+      <Files Include="$(var.BinDir)*">
+        <Exclude Files="$(var.BinDir)*.dll" />
+        <Exclude Files="$(var.BinDir)*.exe" />
+        <Exclude Files="$(var.BinDir)*.pdb" />
+      </Files>
+      <Files Include="$(var.BinDir)WinUI3Apps\**" Directory="WinUI3AppsInstallFolder">
+        <Exclude Files="$(var.BinDir)WinUI3Apps\**\*.exe" />
+      </Files>
+    </ComponentGroup>
+  </Fragment>
+</Wix>
