@@ -271,6 +271,12 @@ function buildAll {
     }
 }
 
+# 'published' when the GitHub release for $tag exists, 'unpublished' when it does not.
+function getReleaseState {
+    & gh release view $tag --repo $ghRepo --json tagName 2>$null | Out-Null
+    if ($LASTEXITCODE) { 'unpublished' } else { 'published' }
+}
+
 # True when buildNotes.txt holds a new message: line 1 is set and differs from the last commit's
 # subject. The file is local (gitignored), so its line 1 is compared instead of a git diff.
 function testBuildNotesChanged {
