@@ -387,3 +387,7 @@ docs/superpowers/
 .installer/Output/
 build.*.binlog
 desktop.ini
+# agent files: local only
+/AGENTS.md
+/buildNotes.md
+/buildNotes.txt
