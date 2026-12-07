@@ -161,7 +161,8 @@ namespace JsonUtils
         }
     };
 
-    CustomLayouts::TCustomLayoutMap ParseJson(const json::JsonObject& json)
+    // order receives the layout ids in file order, which is the order the editor shows them in.
+    CustomLayouts::TCustomLayoutMap ParseJson(const json::JsonObject& json, std::vector<GUID>& order)
     {
         CustomLayouts::TCustomLayoutMap map{};
         auto layouts = json.GetNamedArray(NonLocalizable::CustomLayoutsIds::CustomLayoutsArrayID);
@@ -170,6 +171,11 @@ namespace JsonUtils
         {
             if (auto obj = CustomLayoutJSON::FromJson(layouts.GetObjectAt(i)); obj.has_value())
             {
+                if (!map.contains(obj->layoutId))
+                {
+                    order.push_back(obj->layoutId);
+                }
+
                 map[obj->layoutId] = std::move(obj->data);
             }
         }
@@ -202,11 +208,14 @@ void CustomLayouts::LoadData()
     {
         if (data)
         {
-            m_layouts = JsonUtils::ParseJson(data.value());
+            std::vector<GUID> order{};
+            m_layouts = JsonUtils::ParseJson(data.value(), order);
+            m_order = std::move(order);
         }
         else
         {
             m_layouts.clear();
+            m_order.clear();
             Logger::info(L"custom-layouts.json file is missing or malformed");
         }
     }
@@ -262,4 +271,9 @@ std::optional<FancyZonesDataTypes::CustomLayoutData> CustomLayouts::GetCustomLay
 const CustomLayouts::TCustomLayoutMap& CustomLayouts::GetAllLayouts() const noexcept
 {
     return m_layouts;
+}
+
+const std::vector<GUID>& CustomLayouts::GetLayoutOrder() const noexcept
+{
+    return m_order;
 }

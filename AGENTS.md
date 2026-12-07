@@ -3,7 +3,50 @@ description: 'Top-level AI contributor guidance for developing PowerToys - a col
 applyTo: '**'
 ---
 
-# PowerToys – AI contributor guide
+# JustFuckingFancyZones - project rules
+
+Standalone FancyZones fork of PowerToys. These rules come from `base` and win over the PowerToys guide below where they conflict.
+
+- No em dashes in new text. Use `-` or `:`. Scripts need PowerShell 7 (`pwsh`).
+- Never build or run unless asked. Never push: `push.ps1`, `agentPush.ps1`, `pushRelease.ps1`, `git push`, and `gh release` are user-owned (`agentPush.ps1` only when the user explicitly asks).
+- Version SoT: `.version\version` (line 1 semver, line 2 optional release tag; `.version\versionTag` overrides). `newVersion.ps1` bumps it; the installer and asset names read it. `.version\versionBuild` is the last built platform (ignored).
+- Shared resources live in `.res\` (`.res\icon\`). The shipped icon is still `src\modules\fancyzones\FancyZonesLib\icon.ico`.
+- Session history: `buildNotes.md`. Release/commit text: `buildNotes.txt` (line 1 subject, blank line, body); agents never edit it unless asked.
+- Style: `.md\STYLE.md` for new files and docs; existing PowerToys C++/C# keeps its own style. Scripts: `.md\SCRIPTS.md`.
+
+## Window history protocol
+
+- New fork contract: Unicode HWND property `FancyZones_ExcludeFromAppZoneHistory` with
+  any nonzero scalar HANDLE (publish 1, never a pointer) excludes that window from EXE
+  history read/write/remove and same-process bookkeeping. Publish before first show;
+  the publisher owns RemovePropW cleanup before HWND destruction.
+- Manual zoning stays enabled. Restart re-association uses existing zone stamps and
+  the current monitor (or the spanning work area), never another window's EXE history.
+- Per-window history key: Unicode HWND property `FancyZones_AppZoneHistoryKey` holding a
+  global ATOM (name up to 255 chars) keys that window's app zone history as `exePath|name`
+  instead of `exePath` (`GetAppZoneHistoryKey` in `AppZoneHistory.cpp`). Publish before
+  first show; the publisher removes the prop and deletes the atom before HWND destruction.
+  An unreadable atom yields an empty key, so history is skipped, not shared.
+  Unmarked windows and the separate open-on-active-monitor setting retain their behavior.
+
+## Scripts (`.scripts\`)
+
+All dot-source `scriptHelper.ps1` (paths, `$buildTargets` x64 + arm64, VS 2026 env, `closeOut`). Builds go through `tools\build\build-fancyzones.ps1` inside `VsDevCmd`.
+
+| Script | Does |
+|---|---|
+| `.run.ps1 [-x64\|-arm64] [-Only ...] [-Restore]` | Debug build of host platform, run loop (q quit, r restart) |
+| `buildDebug.ps1 [-arch] [-Force]` | Full Debug build into `<Platform>\Debug`, skipped when unchanged |
+| `build.ps1 [-arch] [-Force]` | Release build, portable tree in `publish\build\<arch>` |
+| `buildInstaller.ps1 [-arch]` | Inno Setup installer (dark, shortcuts, launch option) per arch from `publish\build\<arch>`; script `.installer\JustFuckingFancyZones.installer.iss` |
+| `prePush.ps1 [-arch]` | Clears `publish\`, build + installer, writes `publish\JustFuckingFancyZones_v<ver>_windows-<arch>.{exe,zip}`, updates README buttons |
+| `push.ps1`, `agentPush.ps1`, `pushRelease.ps1` | Commit/push, agent push, GitHub release of `publish\*` files |
+| `newVersion.ps1`, `updateReadme.ps1` | Version bump; README Quick Reference block |
+| `checkFastBuild.ps1`, `checkInstaller.ps1` | Mocked checks of build routing and installer flow; no compile |
+
+Build outputs: `x64\<Config>\`, `ARM64\<Config>\`; installers in `.installer\Output\`. The WiX project in `installer\FancyZonesSetup\` is no longer used by the scripts.
+
+# PowerToys - AI contributor guide
 
 This is the top-level guidance for AI contributions to PowerToys. Keep changes atomic, follow existing patterns, and cite exact paths in PRs.
 

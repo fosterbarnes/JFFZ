@@ -55,6 +55,8 @@ namespace FancyZonesEditor.Models
             _sensitivityRadius = other._sensitivityRadius;
             _zoneCount = other._zoneCount;
             _quickKey = other._quickKey;
+            _isFavorite = other._isFavorite;
+            _shortcut = other._shortcut;
         }
 
         // Name - the display name for this layout model - is also used as the key in the registry
@@ -279,6 +281,63 @@ namespace FancyZonesEditor.Models
         }
 
         private int _quickKey = -1;
+
+        // Id used in the layout-options list of layout-hotkeys.json. Templates are keyed by type
+        // because their Guid is regenerated every editor session.
+        public string OptionsId
+        {
+            get
+            {
+                return IsCustom ? Uuid : Type.TypeToString();
+            }
+        }
+
+        public bool IsFavorite
+        {
+            get
+            {
+                return _isFavorite;
+            }
+
+            set
+            {
+                if (_isFavorite != value)
+                {
+                    _isFavorite = value;
+                    FirePropertyChanged(nameof(IsFavorite));
+                }
+            }
+        }
+
+        private bool _isFavorite;
+
+        public LayoutShortcut Shortcut
+        {
+            get
+            {
+                return _shortcut;
+            }
+
+            set
+            {
+                if (_shortcut != value)
+                {
+                    _shortcut = value;
+                    FirePropertyChanged(nameof(Shortcut));
+                    FirePropertyChanged(nameof(ShortcutText));
+                }
+            }
+        }
+
+        private LayoutShortcut _shortcut;
+
+        public string ShortcutText
+        {
+            get
+            {
+                return _shortcut?.ToString() ?? Properties.Resources.LayoutShortcut_None;
+            }
+        }
 
         // TemplateZoneCount - number of zones selected in the picker window for template layouts
         public int TemplateZoneCount

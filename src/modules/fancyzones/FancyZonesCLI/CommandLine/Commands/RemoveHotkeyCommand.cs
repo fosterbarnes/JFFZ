@@ -45,7 +45,7 @@ internal sealed partial class RemoveHotkeyCommand : FancyZonesBaseCommand
         }
 
         // Save.
-        var newWrapper = new LayoutHotkeys.LayoutHotkeysWrapper { LayoutHotkeys = hotkeysList };
+        var newWrapper = new LayoutHotkeys.LayoutHotkeysWrapper { LayoutHotkeys = hotkeysList, LayoutOptions = hotkeysWrapper.LayoutOptions };
         FancyZonesDataIO.WriteLayoutHotkeys(newWrapper);
 
         // Notify FancyZones.

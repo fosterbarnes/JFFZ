@@ -12,7 +12,12 @@
 
 bool WindowKeyboardSnap::Snap(HWND window, HMONITOR monitor, DWORD vkCode, const std::unordered_map<HMONITOR, std::unique_ptr<WorkArea>>& activeWorkAreas, const std::vector<HMONITOR>& monitors)
 {
-    return (vkCode == VK_LEFT || vkCode == VK_RIGHT) && SnapHotkeyBasedOnZoneNumber(window, vkCode, monitor, activeWorkAreas, monitors);
+    return (vkCode == VK_LEFT || vkCode == VK_RIGHT) && SnapHotkeyBasedOnZoneNumber(window, vkCode, monitor, FancyZonesSettings::settings().moveWindowAcrossMonitors, activeWorkAreas, monitors);
+}
+
+bool WindowKeyboardSnap::SnapByZoneIndex(HWND window, HMONITOR monitor, bool reverse, bool acrossMonitors, const std::unordered_map<HMONITOR, std::unique_ptr<WorkArea>>& activeWorkAreas, const std::vector<HMONITOR>& monitors)
+{
+    return SnapHotkeyBasedOnZoneNumber(window, reverse ? VK_LEFT : VK_RIGHT, monitor, acrossMonitors, activeWorkAreas, monitors);
 }
 
 bool WindowKeyboardSnap::Snap(HWND window, RECT windowRect, HMONITOR monitor, DWORD vkCode, const std::unordered_map<HMONITOR, std::unique_ptr<WorkArea>>& activeWorkAreas, const std::vector<std::pair<HMONITOR, RECT>>& monitors)
@@ -65,21 +70,26 @@ bool WindowKeyboardSnap::Extend(HWND window, RECT windowRect, HMONITOR monitor, 
     return Extend(window, windowRect, vkCode, workArea.get());
 }
 
-bool WindowKeyboardSnap::SnapHotkeyBasedOnZoneNumber(HWND window, DWORD vkCode, HMONITOR current, const std::unordered_map<HMONITOR, std::unique_ptr<WorkArea>>& activeWorkAreas, const std::vector<HMONITOR>& monitors)
+bool WindowKeyboardSnap::SnapHotkeyBasedOnZoneNumber(HWND window, DWORD vkCode, HMONITOR current, bool acrossMonitors, const std::unordered_map<HMONITOR, std::unique_ptr<WorkArea>>& activeWorkAreas, const std::vector<HMONITOR>& monitors)
 {
     // clean previous extension data
     m_extendData.Reset();
 
-    if (current && monitors.size() > 1 && FancyZonesSettings::settings().moveWindowAcrossMonitors)
+    if (current && monitors.size() > 1 && acrossMonitors)
     {
         // Multi monitor environment.
         auto currMonitor = std::find(std::begin(monitors), std::end(monitors), current);
+        if (currMonitor == std::end(monitors))
+        {
+            return false;
+        }
+
         do
         {
             if (activeWorkAreas.contains(*currMonitor))
             {
                 const auto& workArea = activeWorkAreas.at(*currMonitor);
-            
+
                 if (MoveByDirectionAndIndex(window, vkCode, false /* cycle through zones */, workArea.get()))
                 {
                     // unassign from previous work area
@@ -93,23 +103,24 @@ bool WindowKeyboardSnap::SnapHotkeyBasedOnZoneNumber(HWND window, DWORD vkCode, 
 
                     return true;
                 }
-                // We iterated through all zones in current monitor zone layout, move on to next one (or previous depending on direction).
-                if (vkCode == VK_RIGHT)
+            }
+
+            // No zone left on this monitor (or no work area), move on to next one (or previous depending on direction).
+            if (vkCode == VK_RIGHT)
+            {
+                currMonitor = std::next(currMonitor);
+                if (currMonitor == std::end(monitors))
                 {
-                    currMonitor = std::next(currMonitor);
-                    if (currMonitor == std::end(monitors))
-                    {
-                        currMonitor = std::begin(monitors);
-                    }
+                    currMonitor = std::begin(monitors);
                 }
-                else if (vkCode == VK_LEFT)
+            }
+            else if (vkCode == VK_LEFT)
+            {
+                if (currMonitor == std::begin(monitors))
                 {
-                    if (currMonitor == std::begin(monitors))
-                    {
-                        currMonitor = std::end(monitors);
-                    }
-                    currMonitor = std::prev(currMonitor);
+                    currMonitor = std::end(monitors);
                 }
+                currMonitor = std::prev(currMonitor);
             }
         } while (*currMonitor != current);
     }
@@ -261,13 +272,13 @@ bool WindowKeyboardSnap::MoveByDirectionAndIndex(HWND window, DWORD vkCode, bool
     }
 
     const auto& layout = workArea->GetLayout();
-    const auto& zones = layout->Zones();
-    const auto& layoutWindows = workArea->GetLayoutWindows();
-    if (!layout || zones.empty())
+    if (!layout || layout->Zones().empty())
     {
         return false;
     }
 
+    const auto& zones = layout->Zones();
+    const auto& layoutWindows = workArea->GetLayoutWindows();
     auto zoneIndexes = layoutWindows.GetZoneIndexSetFromWindow(window);
     const auto numZones = zones.size();
     bool snapped = false;

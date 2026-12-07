@@ -3,9 +3,11 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
 	<SelfContained>true</SelfContained>
+	<!-- Standalone FancyZones relies on the installed .NET Desktop Runtime; the installer fetches it if missing -->
+	<SelfContained Condition="'$(FancyZonesStandalone)' == 'true'">false</SelfContained>
   </PropertyGroup>
 
-	<!-- SelfContained=true requires RuntimeIdentifier to be set -->
+	<!-- Self-contained builds require RuntimeIdentifier; framework-dependent standalone builds keep it harmlessly -->
   <PropertyGroup Condition="'$(Platform)'=='x64'">
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>

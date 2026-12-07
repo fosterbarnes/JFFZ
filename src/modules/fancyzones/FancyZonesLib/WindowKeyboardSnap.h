@@ -42,10 +42,15 @@ public:
     bool Snap(HWND window, RECT windowRect, HMONITOR activeMonitor, DWORD vkCode, 
         const std::unordered_map<HMONITOR, std::unique_ptr<WorkArea>>& activeWorkAreas, 
         const std::vector<std::pair<HMONITOR, RECT>>& monitors);
+    // Moves to the next (or previous) zone by index. acrossMonitors continues on the next monitor
+    // past the last zone instead of wrapping on the same one.
+    bool SnapByZoneIndex(HWND window, HMONITOR activeMonitor, bool reverse, bool acrossMonitors,
+        const std::unordered_map<HMONITOR, std::unique_ptr<WorkArea>>& activeWorkAreas,
+        const std::vector<HMONITOR>& monitors);
     bool Extend(HWND window, RECT windowRect, HMONITOR monitor, DWORD vkCode, const std::unordered_map<HMONITOR, std::unique_ptr<WorkArea>>& activeWorkAreas);
-	
+
 private:
-    bool SnapHotkeyBasedOnZoneNumber(HWND window, DWORD vkCode, HMONITOR monitor, const std::unordered_map<HMONITOR, std::unique_ptr<WorkArea>>& activeWorkAreas, const std::vector<HMONITOR>& monitors);
+    bool SnapHotkeyBasedOnZoneNumber(HWND window, DWORD vkCode, HMONITOR monitor, bool acrossMonitors, const std::unordered_map<HMONITOR, std::unique_ptr<WorkArea>>& activeWorkAreas, const std::vector<HMONITOR>& monitors);
     bool SnapBasedOnPositionOnAnotherMonitor(HWND window, RECT windowRect, DWORD vkCode, HMONITOR monitor, const std::unordered_map<HMONITOR, std::unique_ptr<WorkArea>>& activeWorkAreas, const std::vector<std::pair<HMONITOR, RECT>>& monitors);
     
     bool MoveByDirectionAndIndex(HWND window, DWORD vkCode, bool cycle, WorkArea* const workArea);

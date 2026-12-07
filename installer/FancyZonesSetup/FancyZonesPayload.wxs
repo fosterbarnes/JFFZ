@@ -12,6 +12,9 @@
       <Component Id="FancyZonesPowertoyComponent">
         <File Id="FancyZonesPowertoy" Source="$(var.BinDir)PowerToys.FancyZones.exe" />
       </Component>
+      <Component Id="FancyZonesEditorExeComponent">
+        <File Id="FancyZonesEditorExe" Source="$(var.BinDir)PowerToys.FancyZonesEditor.exe" />
+      </Component>
     </DirectoryRef>
 
     <DirectoryRef Id="SvgsFolder">
@@ -23,9 +26,6 @@
     <DirectoryRef Id="WinUI3AppsInstallFolder">
       <Component Id="FancyZonesSettingsExeComponent">
         <File Id="FancyZonesSettingsExe" Source="$(var.BinDir)WinUI3Apps\PowerToys.Settings.exe" />
-      </Component>
-      <Component Id="FancyZonesEditorExeComponent">
-        <File Id="FancyZonesEditorExe" Source="$(var.BinDir)PowerToys.FancyZonesEditor.exe" />
       </Component>
     </DirectoryRef>
   </Fragment>

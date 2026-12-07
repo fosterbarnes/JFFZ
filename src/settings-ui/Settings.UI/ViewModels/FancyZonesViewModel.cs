@@ -12,6 +12,7 @@ using Microsoft.PowerToys.Settings.UI.Library;
 using Microsoft.PowerToys.Settings.UI.Library.Helpers;
 using Microsoft.PowerToys.Settings.UI.Library.Interfaces;
 using Microsoft.PowerToys.Settings.UI.Library.ViewModels.Commands;
+using Microsoft.UI.Xaml;
 
 namespace Microsoft.PowerToys.Settings.UI.ViewModels
 {
@@ -78,6 +79,7 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
             _openWindowOnActiveMonitor = Settings.Properties.FancyzonesOpenWindowOnActiveMonitor.Value;
             _restoreSize = Settings.Properties.FancyzonesRestoreSize.Value;
             _quickLayoutSwitch = Settings.Properties.FancyzonesQuickLayoutSwitch.Value;
+            _quickLayoutSwitchModifiers = Settings.Properties.FancyzonesQuickLayoutSwitchModifiers.Value;
             _flashZonesOnQuickLayoutSwitch = Settings.Properties.FancyzonesFlashZonesOnQuickSwitch.Value;
             _useCursorPosEditorStartupScreen = Settings.Properties.UseCursorposEditorStartupscreen.Value;
             _showOnAllMonitors = Settings.Properties.FancyzonesShowOnAllMonitors.Value;
@@ -89,14 +91,28 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
             _highlightOpacity = Settings.Properties.FancyzonesHighlightOpacity.Value;
             _excludedApps = Settings.Properties.FancyzonesExcludedApps.Value;
             _systemTheme = Settings.Properties.FancyzonesSystemTheme.Value;
+            _appThemeIndex = GeneralSettingsConfig.Theme.ToUpperInvariant() switch
+            {
+                "DARK" => 0,
+                "LIGHT" => 1,
+                _ => 2,
+            };
             _showZoneNumber = Settings.Properties.FancyzonesShowZoneNumber.Value;
             _windowSwitching = Settings.Properties.FancyzonesWindowSwitching.Value;
             _monitorRotation = Settings.Properties.FancyzonesMonitorRotation.Value;
+            _layoutCycling = Settings.Properties.FancyzonesLayoutCycling.Value;
+            _layoutCyclingFavoritesOnly = Settings.Properties.FancyzonesLayoutCyclingFavoritesOnly.Value;
+            _zoneMoving = Settings.Properties.FancyzonesZoneMoving.Value;
+            _zoneMovingAcrossMonitors = Settings.Properties.FancyzonesZoneMovingAcrossMonitors.Value;
 
             EditorHotkey = Settings.Properties.FancyzonesEditorHotkey.Value;
             NextTabHotkey = Settings.Properties.FancyzonesNextTabHotkey.Value;
             PrevTabHotkey = Settings.Properties.FancyzonesPrevTabHotkey.Value;
             MonitorRotationHotkey = Settings.Properties.FancyzonesMonitorRotationHotkey.Value;
+            NextLayoutHotkey = Settings.Properties.FancyzonesNextLayoutHotkey.Value;
+            PrevLayoutHotkey = Settings.Properties.FancyzonesPrevLayoutHotkey.Value;
+            NextZoneHotkey = Settings.Properties.FancyzonesNextZoneHotkey.Value;
+            PrevZoneHotkey = Settings.Properties.FancyzonesPrevZoneHotkey.Value;
 
             // set the callback functions value to handle outgoing IPC message.
             SendConfigMSG = ipcMSGCallBackFunc;
@@ -122,6 +138,22 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
             {
                 DisableRoundCornersOnWindowSnap = false;
             }
+
+            InitializeStartupValue();
+        }
+
+        private void InitializeStartupValue()
+        {
+            _runAtStartupGpoRuleConfiguration = GPOWrapper.GetConfiguredRunAtStartupValue();
+            if (_runAtStartupGpoRuleConfiguration == GpoRuleConfigured.Disabled || _runAtStartupGpoRuleConfiguration == GpoRuleConfigured.Enabled)
+            {
+                _runAtStartupIsGPOConfigured = true;
+                _startup = _runAtStartupGpoRuleConfiguration == GpoRuleConfigured.Enabled;
+            }
+            else
+            {
+                _startup = GeneralSettingsConfig.Startup;
+            }
         }
 
         private void InitializeEnabledValue()
@@ -143,7 +175,7 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
         {
             var hotkeysDict = new Dictionary<string, HotkeySettings[]>
             {
-                [ModuleName] = [EditorHotkey, NextTabHotkey, PrevTabHotkey, MonitorRotationHotkey],
+                [ModuleName] = [EditorHotkey, NextTabHotkey, PrevTabHotkey, MonitorRotationHotkey, NextLayoutHotkey, PrevLayoutHotkey, NextZoneHotkey, PrevZoneHotkey],
             };
 
             return hotkeysDict;
@@ -152,6 +184,9 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
         private GpoRuleConfigured _enabledGpoRuleConfiguration;
         private bool _enabledStateIsGPOConfigured;
         private bool _isEnabled;
+        private GpoRuleConfigured _runAtStartupGpoRuleConfiguration;
+        private bool _runAtStartupIsGPOConfigured;
+        private bool _startup;
         private bool _shiftDrag;
         private bool _mouseSwitch;
         private bool _mouseMiddleButtonSpanningMultipleZones;
@@ -166,11 +201,13 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
         private bool _spanZonesAcrossMonitors;
         private bool _restoreSize;
         private bool _quickLayoutSwitch;
+        private int _quickLayoutSwitchModifiers;
         private bool _flashZonesOnQuickLayoutSwitch;
         private bool _useCursorPosEditorStartupScreen;
         private bool _showOnAllMonitors;
         private bool _makeDraggedWindowTransparent;
         private bool _systemTheme;
+        private int _appThemeIndex;
         private bool _showZoneNumber;
         private bool _allowPopupWindowSnap;
         private bool _allowChildWindowSnap;
@@ -184,6 +221,14 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
         private HotkeySettings _prevTabHotkey;
         private bool _monitorRotation;
         private HotkeySettings _monitorRotationHotkey;
+        private bool _layoutCycling;
+        private bool _layoutCyclingFavoritesOnly;
+        private HotkeySettings _nextLayoutHotkey;
+        private HotkeySettings _prevLayoutHotkey;
+        private bool _zoneMoving;
+        private bool _zoneMovingAcrossMonitors;
+        private HotkeySettings _nextZoneHotkey;
+        private HotkeySettings _prevZoneHotkey;
         private string _zoneInActiveColor;
         private string _zoneBorderColor;
         private string _zoneHighlightColor;
@@ -218,6 +263,8 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
                     OnPropertyChanged(nameof(QuickSwitchEnabled));
                     OnPropertyChanged(nameof(WindowSwitchingCategoryEnabled));
                     OnPropertyChanged(nameof(MonitorRotationCategoryEnabled));
+                    OnPropertyChanged(nameof(LayoutCyclingCategoryEnabled));
+                    OnPropertyChanged(nameof(ZoneMovingCategoryEnabled));
                 }
             }
         }
@@ -226,6 +273,29 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
         {
             get => _enabledStateIsGPOConfigured;
         }
+
+        public bool Startup
+        {
+            get => _startup;
+            set
+            {
+                if (_runAtStartupIsGPOConfigured)
+                {
+                    return;
+                }
+
+                if (_startup != value)
+                {
+                    _startup = value;
+                    GeneralSettingsConfig.Startup = value;
+                    var outSettings = new OutGoingGeneralSettings(GeneralSettingsConfig);
+                    SendConfigMSG(outSettings.ToString());
+                    OnPropertyChanged(nameof(Startup));
+                }
+            }
+        }
+
+        public bool IsRunAtStartupGPOManaged => _runAtStartupIsGPOConfigured;
 
         public bool SnapHotkeysCategoryEnabled
         {
@@ -256,6 +326,22 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
             get
             {
                 return _isEnabled && _monitorRotation;
+            }
+        }
+
+        public bool LayoutCyclingCategoryEnabled
+        {
+            get
+            {
+                return _isEnabled && _layoutCycling;
+            }
+        }
+
+        public bool ZoneMovingCategoryEnabled
+        {
+            get
+            {
+                return _isEnabled && _zoneMoving;
             }
         }
 
@@ -538,6 +624,54 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
             }
         }
 
+        // Bit flags stored in fancyzones_quickLayoutSwitchModifiers. Must match FancyZones.cpp.
+        private const int QuickLayoutModifierWin = 1;
+        private const int QuickLayoutModifierCtrl = 2;
+        private const int QuickLayoutModifierAlt = 4;
+
+        public bool QuickLayoutSwitchWin
+        {
+            get => IsQuickLayoutModifierSet(QuickLayoutModifierWin);
+            set => SetQuickLayoutModifier(QuickLayoutModifierWin, value);
+        }
+
+        public bool QuickLayoutSwitchCtrl
+        {
+            get => IsQuickLayoutModifierSet(QuickLayoutModifierCtrl);
+            set => SetQuickLayoutModifier(QuickLayoutModifierCtrl, value);
+        }
+
+        public bool QuickLayoutSwitchAlt
+        {
+            get => IsQuickLayoutModifierSet(QuickLayoutModifierAlt);
+            set => SetQuickLayoutModifier(QuickLayoutModifierAlt, value);
+        }
+
+        private bool IsQuickLayoutModifierSet(int modifier)
+        {
+            return (_quickLayoutSwitchModifiers & modifier) != 0;
+        }
+
+        private void SetQuickLayoutModifier(int modifier, bool enabled, [CallerMemberName] string propertyName = null)
+        {
+            int updated = enabled ? _quickLayoutSwitchModifiers | modifier : _quickLayoutSwitchModifiers & ~modifier;
+
+            // At least one modifier is required. Otherwise bare number keys would switch layouts.
+            if (updated == 0)
+            {
+                // Re-raise the change so the checkbox snaps back to checked.
+                OnPropertyChanged(propertyName);
+                return;
+            }
+
+            if (updated != _quickLayoutSwitchModifiers)
+            {
+                _quickLayoutSwitchModifiers = updated;
+                Settings.Properties.FancyzonesQuickLayoutSwitchModifiers.Value = updated;
+                NotifyPropertyChanged(propertyName);
+            }
+        }
+
         public bool UseCursorPosEditorStartupScreen
         {
             get
@@ -625,6 +759,42 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
                     Settings.Properties.FancyzonesSystemTheme.Value = value;
                     NotifyPropertyChanged();
                 }
+            }
+        }
+
+        public int AppThemeIndex
+        {
+            get => _appThemeIndex;
+            set
+            {
+                if (_appThemeIndex == value)
+                {
+                    return;
+                }
+
+                GeneralSettingsConfig.Theme = value switch
+                {
+                    0 => "dark",
+                    1 => "light",
+                    _ => "system",
+                };
+
+                _appThemeIndex = value;
+                App.ThemeService.ApplyTheme();
+                SendConfigMSG(new OutGoingGeneralSettings(GeneralSettingsConfig).ToString());
+                OnPropertyChanged();
+            }
+        }
+
+        public Visibility AppThemeSettingVisibility
+        {
+            get
+            {
+#if FANCY_ZONES_STANDALONE
+                return Visibility.Visible;
+#else
+                return Visibility.Collapsed;
+#endif
             }
         }
 
@@ -922,6 +1092,120 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
             }
         }
 
+        public bool LayoutCycling
+        {
+            get => _layoutCycling;
+            set
+            {
+                if (value != _layoutCycling)
+                {
+                    _layoutCycling = value;
+                    Settings.Properties.FancyzonesLayoutCycling.Value = value;
+                    NotifyPropertyChanged();
+                    OnPropertyChanged(nameof(LayoutCyclingCategoryEnabled));
+                }
+            }
+        }
+
+        public bool LayoutCyclingFavoritesOnly
+        {
+            get => _layoutCyclingFavoritesOnly;
+            set
+            {
+                if (value != _layoutCyclingFavoritesOnly)
+                {
+                    _layoutCyclingFavoritesOnly = value;
+                    Settings.Properties.FancyzonesLayoutCyclingFavoritesOnly.Value = value;
+                    NotifyPropertyChanged();
+                }
+            }
+        }
+
+        public HotkeySettings NextLayoutHotkey
+        {
+            get => _nextLayoutHotkey;
+            set
+            {
+                if (value != _nextLayoutHotkey)
+                {
+                    _nextLayoutHotkey = value ?? FZConfigProperties.DefaultNextLayoutHotkeyValue;
+                    Settings.Properties.FancyzonesNextLayoutHotkey.Value = _nextLayoutHotkey;
+                    NotifyPropertyChanged();
+                }
+            }
+        }
+
+        public HotkeySettings PrevLayoutHotkey
+        {
+            get => _prevLayoutHotkey;
+            set
+            {
+                if (value != _prevLayoutHotkey)
+                {
+                    _prevLayoutHotkey = value ?? FZConfigProperties.DefaultPrevLayoutHotkeyValue;
+                    Settings.Properties.FancyzonesPrevLayoutHotkey.Value = _prevLayoutHotkey;
+                    NotifyPropertyChanged();
+                }
+            }
+        }
+
+        public bool ZoneMoving
+        {
+            get => _zoneMoving;
+            set
+            {
+                if (value != _zoneMoving)
+                {
+                    _zoneMoving = value;
+                    Settings.Properties.FancyzonesZoneMoving.Value = value;
+                    NotifyPropertyChanged();
+                    OnPropertyChanged(nameof(ZoneMovingCategoryEnabled));
+                }
+            }
+        }
+
+        public bool ZoneMovingAcrossMonitors
+        {
+            get => _zoneMovingAcrossMonitors;
+            set
+            {
+                if (value != _zoneMovingAcrossMonitors)
+                {
+                    _zoneMovingAcrossMonitors = value;
+                    Settings.Properties.FancyzonesZoneMovingAcrossMonitors.Value = value;
+                    NotifyPropertyChanged();
+                }
+            }
+        }
+
+        public HotkeySettings NextZoneHotkey
+        {
+            get => _nextZoneHotkey;
+            set
+            {
+                if (value != _nextZoneHotkey)
+                {
+                    _nextZoneHotkey = value ?? FZConfigProperties.DefaultNextZoneHotkeyValue;
+                    Settings.Properties.FancyzonesNextZoneHotkey.Value = _nextZoneHotkey;
+                    NotifyPropertyChanged();
+                }
+            }
+        }
+
+        public HotkeySettings PrevZoneHotkey
+        {
+            get => _prevZoneHotkey;
+            set
+            {
+                if (value != _prevZoneHotkey)
+                {
+                    _prevZoneHotkey = value ?? FZConfigProperties.DefaultPrevZoneHotkeyValue;
+                    Settings.Properties.FancyzonesPrevZoneHotkey.Value = _prevZoneHotkey;
+                    NotifyPropertyChanged();
+                }
+            }
+        }
+
         public string ExcludedApps
         {
             get
@@ -957,10 +1241,15 @@ namespace Microsoft.PowerToys.Settings.UI.ViewModels
         public void RefreshEnabledState()
         {
             InitializeEnabledValue();
+            InitializeStartupValue();
             OnPropertyChanged(nameof(IsEnabled));
+            OnPropertyChanged(nameof(Startup));
+            OnPropertyChanged(nameof(IsRunAtStartupGPOManaged));
             OnPropertyChanged(nameof(SnapHotkeysCategoryEnabled));
             OnPropertyChanged(nameof(QuickSwitchEnabled));
             OnPropertyChanged(nameof(WindowSwitchingCategoryEnabled));
+            OnPropertyChanged(nameof(LayoutCyclingCategoryEnabled));
+            OnPropertyChanged(nameof(ZoneMovingCategoryEnabled));
         }
     }
 }

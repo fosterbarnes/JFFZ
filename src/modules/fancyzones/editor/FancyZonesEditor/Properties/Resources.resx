@@ -331,6 +331,10 @@
     <value>Delete zone</value>
     <comment>A tooltip on a button that allows the user to delete a zone</comment>
   </data>
+  <data name="Set_Zone_Number" xml:space="preserve">
+    <value>Set zone number</value>
+    <comment>A context menu item that lets the user choose the number of a zone</comment>
+  </data>
   <data name="Error_Parsing_Data_Title" xml:space="preserve">
     <value>Editor data parsing error.</value>
   </data>
@@ -391,7 +395,7 @@
     <comment>Title for concept: A segmenter visual for splitting one item into two.  This would be the vertical line</comment>
   </data>
   <data name="QuickKey_Description" xml:space="preserve">
-    <value>Press Win + Ctrl + Alt + selected key to apply this layout</value>
+    <value>Press the layout switch modifier keys + selected key to apply this layout</value>
   </data>
   <data name="Quick_Key_None" xml:space="preserve">
     <value>None</value>
@@ -404,7 +408,22 @@
     <comment>Abbreviation of pixels</comment>
   </data>
   <data name="QuickKey_Title" xml:space="preserve">
-    <value>Layout shortcut</value>
+    <value>Number key</value>
+  </data>
+  <data name="LayoutShortcut_Title" xml:space="preserve">
+    <value>Shortcut</value>
+  </data>
+  <data name="LayoutShortcut_Description" xml:space="preserve">
+    <value>Applies this layout to the monitor under the mouse pointer. Click the box, then press a key with Win, Ctrl, Alt, or Shift. Backspace clears it.</value>
+  </data>
+  <data name="LayoutShortcut_None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="LayoutShortcut_Clear" xml:space="preserve">
+    <value>Clear shortcut</value>
+  </data>
+  <data name="Favorite" xml:space="preserve">
+    <value>Favorite</value>
   </data>
   <data name="Edit_Template" xml:space="preserve">
     <value>Edit '{0}'</value>

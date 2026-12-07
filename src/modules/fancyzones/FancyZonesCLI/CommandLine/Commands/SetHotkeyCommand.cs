@@ -86,7 +86,7 @@ internal sealed partial class SetHotkeyCommand : FancyZonesBaseCommand
         hotkeysList.Add(new LayoutHotkeys.LayoutHotkeyWrapper { Key = key, LayoutId = layout });
 
         // Save.
-        var newWrapper = new LayoutHotkeys.LayoutHotkeysWrapper { LayoutHotkeys = hotkeysList };
+        var newWrapper = new LayoutHotkeys.LayoutHotkeysWrapper { LayoutHotkeys = hotkeysList, LayoutOptions = hotkeysWrapper.LayoutOptions };
         FancyZonesDataIO.WriteLayoutHotkeys(newWrapper);
 
         // Notify FancyZones.

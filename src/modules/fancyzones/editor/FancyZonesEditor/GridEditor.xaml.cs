@@ -266,10 +266,11 @@ namespace FancyZonesEditor
                 int zoneIndexCopy = zoneIndex;
 
                 var zone = _data.Zones[zoneIndex];
-                var zonePanel = new GridZone(spacing, snapX, snapY, (orientation, offset) => _data.CanSplit(zoneIndexCopy, offset, orientation), zone);
+                var zonePanel = new GridZone(spacing, snapX, snapY, (orientation, offset) => _data.CanSplit(zoneIndexCopy, offset, orientation), zone, _data.Zones.Count);
                 zonePanel.UpdateShiftState(((App)Application.Current).MainWindowSettings.IsShiftKeyPressed);
                 Preview.Children.Add(zonePanel);
                 zonePanel.Split += OnSplit;
+                zonePanel.Renumber += OnRenumber;
                 zonePanel.MergeDrag += OnMergeDrag;
                 zonePanel.MergeComplete += OnMergeComplete;
                 SetZonePanelSize(zonePanel, zone);
@@ -318,6 +319,16 @@ namespace FancyZonesEditor
                 _data.Split(zoneIndex, args.Offset, args.Orientation);
                 SetupUI();
             }
+        }
+
+        private void OnRenumber(GridZone zonePanel, int newIndex)
+        {
+            Logger.LogTrace();
+
+            MergeCancelClick(null, null);
+
+            _data.SwapZones(Preview.Children.IndexOf(zonePanel), newIndex);
+            SetupUI();
         }
 
         private Size WorkAreaSize()

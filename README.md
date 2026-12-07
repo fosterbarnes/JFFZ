@@ -20,6 +20,21 @@
   <a href="#-whats-new">Release notes</a>
 </h3>
 
+<!-- Quick Reference -->
+<table border="0">
+<tbody>
+<tr>
+<td valign="top"><a href="https://github.com/fosterbarnes/JustFuckingFancyZones/releases/download/v0.1.0/JustFuckingFancyZones_v0.1.0_windows-x64.exe"><img src="https://raw.githubusercontent.com/fosterbarnes/res/main/btn/x64Installer.svg" width="180" height="auto" alt="Windows x64 installer"/></a></td>
+<td valign="top"><a href="https://github.com/fosterbarnes/JustFuckingFancyZones/releases/download/v0.1.0/JustFuckingFancyZones_v0.1.0_windows-arm64.exe"><img src="https://raw.githubusercontent.com/fosterbarnes/res/main/btn/arm64.svg" width="180" height="auto" alt="Windows arm64 installer"/></a></td>
+</tr>
+<tr>
+<td valign="top"><a href="https://github.com/fosterbarnes/JustFuckingFancyZones/releases/download/v0.1.0/JustFuckingFancyZones_v0.1.0_windows-x64.zip"><img src="https://raw.githubusercontent.com/fosterbarnes/res/main/btn/x64Portable.svg" width="180" height="auto" alt="Windows x64 portable ZIP"/></a></td>
+<td valign="top"><a href="https://github.com/fosterbarnes/JustFuckingFancyZones/releases/download/v0.1.0/JustFuckingFancyZones_v0.1.0_windows-arm64.zip"><img src="https://raw.githubusercontent.com/fosterbarnes/res/main/btn/arm64Portable.svg" width="180" height="auto" alt="Windows arm64 portable ZIP"/></a></td>
+</tr>
+</tbody>
+</table>
+<!-- End Quick Reference -->
+
 ## 🔨 Utilities
 
 PowerToys includes over 30 utilities to help you customize and optimize your Windows experience:

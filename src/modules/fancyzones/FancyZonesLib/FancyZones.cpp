@@ -28,6 +28,7 @@
 #include <FancyZonesLib/Settings.h>
 #include <FancyZonesLib/SettingsObserver.h>
 #include <FancyZonesLib/trace.h>
+#include <FancyZonesLib/util.h>
 #include <FancyZonesLib/VirtualDesktop.h>
 #include <FancyZonesLib/WindowKeyboardSnap.h>
 #include <FancyZonesLib/WindowMouseSnap.h>
@@ -148,6 +149,72 @@ namespace
         return vkCode == VK_SHIFT || vkCode == VK_LSHIFT || vkCode == VK_RSHIFT;
     }
 
+    // Layout ids as stored in layout-hotkeys.json: "{GUID}" for custom layouts, the type tag for templates.
+    std::wstring LayoutIdOf(const LayoutData& layout)
+    {
+        if (layout.type == FancyZonesDataTypes::ZoneSetLayoutType::Custom)
+        {
+            return FancyZonesUtils::GuidToString(layout.uuid).value_or(L"");
+        }
+
+        return FancyZonesDataTypes::TypeToString(layout.type);
+    }
+
+    // Templates fall back to default values when layout-templates.json has no entry yet.
+    LayoutData TemplateLayout(FancyZonesDataTypes::ZoneSetLayoutType type)
+    {
+        return LayoutTemplates::instance().GetLayout(type).value_or(LayoutData{ .type = type });
+    }
+
+    std::optional<LayoutData> LayoutFromId(const std::wstring& layoutId)
+    {
+        if (layoutId.starts_with(L'{'))
+        {
+            const auto uuid = FancyZonesUtils::GuidFromString(layoutId);
+            return uuid ? CustomLayouts::instance().GetLayout(*uuid) : std::nullopt;
+        }
+
+        // TypeFromString maps unknown tags to Blank, so require an exact round trip.
+        const auto type = FancyZonesDataTypes::TypeFromString(layoutId);
+        if (type == FancyZonesDataTypes::ZoneSetLayoutType::Custom || FancyZonesDataTypes::TypeToString(type) != layoutId)
+        {
+            return std::nullopt;
+        }
+
+        return TemplateLayout(type);
+    }
+
+    // Layouts in editor order: templates, then custom layouts in file order.
+    std::vector<LayoutData> GetCycleLayouts(bool favoritesOnly)
+    {
+        const auto include = [favoritesOnly](const LayoutData& layout) {
+            const bool favorite = LayoutHotkeys::instance().IsFavorite(LayoutIdOf(layout));
+            // Blank has no zones, so it only joins the cycle when starred.
+            return (favoritesOnly || layout.type == FancyZonesDataTypes::ZoneSetLayoutType::Blank) ? favorite : true;
+        };
+
+        std::vector<LayoutData> layouts;
+        for (int i = static_cast<int>(FancyZonesDataTypes::ZoneSetLayoutType::Blank); i < static_cast<int>(FancyZonesDataTypes::ZoneSetLayoutType::Custom); ++i)
+        {
+            const auto layout = TemplateLayout(static_cast<FancyZonesDataTypes::ZoneSetLayoutType>(i));
+            if (include(layout))
+            {
+                layouts.push_back(layout);
+            }
+        }
+
+        for (const auto& uuid : CustomLayouts::instance().GetLayoutOrder())
+        {
+            const auto layout = CustomLayouts::instance().GetLayout(uuid);
+            if (layout && include(*layout))
+            {
+                layouts.push_back(*layout);
+            }
+        }
+
+        return layouts;
+    }
+
     size_t GetMonitorDisplayNumber(HMONITOR monitor, size_t fallback) noexcept
     {
         MONITORINFOEX monitorInfo{};
@@ -217,7 +284,7 @@ struct FancyZones : public winrt::implements<FancyZones, IFancyZones, IFancyZone
 {
 public:
     FancyZones(HINSTANCE hinstance, std::function<void()> disableModuleCallbackFunction) noexcept :
-        SettingsObserver({ SettingId::EditorHotkey, SettingId::WindowSwitching, SettingId::PrevTabHotkey, SettingId::NextTabHotkey, SettingId::SpanZonesAcrossMonitors, SettingId::MonitorRotation, SettingId::MonitorRotationHotkey }),
+        SettingsObserver({ SettingId::EditorHotkey, SettingId::WindowSwitching, SettingId::PrevTabHotkey, SettingId::NextTabHotkey, SettingId::SpanZonesAcrossMonitors, SettingId::MonitorRotation, SettingId::MonitorRotationHotkey, SettingId::LayoutCycling, SettingId::NextLayoutHotkey, SettingId::PrevLayoutHotkey, SettingId::ZoneMoving, SettingId::NextZoneHotkey, SettingId::PrevZoneHotkey }),
         m_hinstance(hinstance),
         m_draggingState([this]() {
             PostMessageW(m_window, WM_PRIV_LOCATIONCHANGE, NULL, NULL);
@@ -324,12 +391,19 @@ private:
     void SyncVirtualDesktops() noexcept;
 
     void UpdateHotkey(int hotkeyId, const PowerToysSettings::HotkeyObject& hotkeyObject, bool enable) noexcept;
-    
+    void UpdateLayoutCyclingHotkeys() noexcept;
+    void UpdateZoneMovingHotkeys() noexcept;
+    void UpdateLayoutShortcuts() noexcept;
+
     bool MoveToAppLastZone(HWND window, HMONITOR monitor, GUID currentVirtualDesktop) noexcept;
 
     void RefreshLayouts() noexcept;
     bool ShouldProcessSnapHotkey(DWORD vkCode) noexcept;
     void ApplyQuickLayout(int key) noexcept;
+    void ApplyLayoutById(const std::wstring& layoutId) noexcept;
+    void CycleLayouts(bool reverse) noexcept;
+    void MoveWindowToAdjacentZone(bool reverse) noexcept;
+    void ApplyLayoutToWorkArea(const WorkArea& workArea, LayoutData layout) noexcept;
     void FlashZones() noexcept;
 
     HMONITOR WorkAreaKeyFromWindow(HWND window) noexcept;
@@ -347,6 +421,9 @@ private:
     MonitorRotation::KeyState m_monitorRotationKeyState;
     std::optional<bool> m_pendingMonitorRotationReverse;
     std::unordered_map<HMONITOR, size_t> m_monitorRotationContentNumbers;
+
+    // Layout ids for the per-layout shortcuts, indexed by hotkey id - HotkeyId::LayoutShortcutBase.
+    std::vector<std::wstring> m_layoutShortcutIds;
 
     wil::unique_handle m_terminateEditorEvent; // Handle of FancyZonesEditor.exe we launch and wait on
 
@@ -372,6 +449,11 @@ private:
         Editor = 1,
         NextTab = 2,
         PrevTab = 3,
+        NextLayout = 4,
+        PrevLayout = 5,
+        NextZone = 6,
+        PrevZone = 7,
+        LayoutShortcutBase = 100, // per-layout shortcuts take ids from here up
     };
 };
 
@@ -406,6 +488,9 @@ FancyZones::Run() noexcept
     UpdateHotkey(static_cast<int>(HotkeyId::Editor), FancyZonesSettings::settings().editorHotkey, true);
     UpdateHotkey(static_cast<int>(HotkeyId::PrevTab), FancyZonesSettings::settings().prevTabHotkey, FancyZonesSettings::settings().windowSwitching);
     UpdateHotkey(static_cast<int>(HotkeyId::NextTab), FancyZonesSettings::settings().nextTabHotkey, FancyZonesSettings::settings().windowSwitching);
+    UpdateLayoutCyclingHotkeys();
+    UpdateZoneMovingHotkeys();
+    UpdateLayoutShortcuts();
 
     // Initialize COM. Needed for WMI monitor identifying
     HRESULT comInitHres = CoInitializeEx(0, COINIT_MULTITHREADED);
@@ -724,11 +809,15 @@ FancyZones::OnKeyDown(PKBDLLHOOKSTRUCT info) noexcept
             digitPressed = info->vkCode - VK_NUMPAD0;
         }
 
+        // Bit flags: 1 = Win, 2 = Ctrl, 4 = Alt. Held modifiers must match the setting exactly.
+        const int modifiers = FancyZonesSettings::settings().quickLayoutSwitchModifiers;
+        const bool modifiersMatch = win == ((modifiers & 1) != 0) && ctrl == ((modifiers & 2) != 0) && alt == ((modifiers & 4) != 0);
+
         bool dragging = m_draggingState.IsDragging();
-        bool changeLayoutWhileNotDragging = !dragging && !shift && win && ctrl && alt && digitPressed != -1;
-        // Require Win+Ctrl+Alt even while dragging to prevent accidental layout switches
+        bool changeLayoutWhileNotDragging = !dragging && !shift && modifiersMatch && digitPressed != -1;
+        // Require the configured modifiers even while dragging to prevent accidental layout switches
         // when drag state is stuck (root cause of #410 "steals number keys")
-        bool changeLayoutWhileDragging = dragging && win && ctrl && alt && digitPressed != -1;
+        bool changeLayoutWhileDragging = dragging && modifiersMatch && digitPressed != -1;
 
         if (changeLayoutWhileNotDragging || changeLayoutWhileDragging)
         {
@@ -876,6 +965,22 @@ LRESULT FancyZones::WndProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
             bool reverse = wparam == static_cast<WPARAM>(HotkeyId::PrevTab);
             CycleWindows(reverse);
         }
+        else if (wparam == static_cast<WPARAM>(HotkeyId::NextLayout) || wparam == static_cast<WPARAM>(HotkeyId::PrevLayout))
+        {
+            CycleLayouts(wparam == static_cast<WPARAM>(HotkeyId::PrevLayout));
+        }
+        else if (wparam == static_cast<WPARAM>(HotkeyId::NextZone) || wparam == static_cast<WPARAM>(HotkeyId::PrevZone))
+        {
+            MoveWindowToAdjacentZone(wparam == static_cast<WPARAM>(HotkeyId::PrevZone));
+        }
+        else if (wparam >= static_cast<WPARAM>(HotkeyId::LayoutShortcutBase))
+        {
+            const size_t index = wparam - static_cast<WPARAM>(HotkeyId::LayoutShortcutBase);
+            if (index < m_layoutShortcutIds.size())
+            {
+                ApplyLayoutById(m_layoutShortcutIds[index]);
+            }
+        }
     }
     break;
 
@@ -998,6 +1103,7 @@ LRESULT FancyZones::WndProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         else if (message == WM_PRIV_LAYOUT_HOTKEYS_FILE_UPDATE)
         {
             LayoutHotkeys::instance().LoadData();
+            UpdateLayoutShortcuts();
         }
         else if (message == WM_PRIV_LAYOUT_TEMPLATES_FILE_UPDATE)
         {
@@ -1006,6 +1112,7 @@ LRESULT FancyZones::WndProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         else if (message == WM_PRIV_CUSTOM_LAYOUTS_FILE_UPDATE)
         {
             CustomLayouts::instance().LoadData();
+            UpdateLayoutShortcuts();
             RefreshLayouts();
         }
         else if (message == WM_PRIV_APPLIED_LAYOUTS_FILE_UPDATE)
@@ -1240,6 +1347,17 @@ void FancyZones::UpdateWorkAreas(bool updateWindowPositions) noexcept
             const auto zones = iter->second;
             const auto monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONULL);
             const auto workAreaForMonitor = m_workAreaConfiguration.GetWorkArea(monitor);
+            if (FancyZonesWindowProperties::IsExcludedFromAppZoneHistory(window))
+            {
+                // Re-associate using this window's stamps, never another window's EXE history.
+                if (workAreaForMonitor)
+                {
+                    workAreaForMonitor->Snap(window, zones, false);
+                }
+                iter = windowsToSnap.erase(iter);
+                continue;
+            }
+
             if (workAreaForMonitor && AppZoneHistory::instance().GetAppLastZoneIndexSet(window, workAreaForMonitor->UniqueId(), workAreaForMonitor->GetLayoutId()) == zones)
             {
                 workAreaForMonitor->Snap(window, zones, false);
@@ -1546,6 +1664,39 @@ void FancyZones::UpdateHotkey(int hotkeyId, const PowerToysSettings::HotkeyObjec
     }
 }
 
+void FancyZones::UpdateLayoutCyclingHotkeys() noexcept
+{
+    const auto& settings = FancyZonesSettings::settings();
+    UpdateHotkey(static_cast<int>(HotkeyId::NextLayout), settings.nextLayoutHotkey, settings.layoutCycling);
+    UpdateHotkey(static_cast<int>(HotkeyId::PrevLayout), settings.prevLayoutHotkey, settings.layoutCycling);
+}
+
+void FancyZones::UpdateZoneMovingHotkeys() noexcept
+{
+    const auto& settings = FancyZonesSettings::settings();
+    UpdateHotkey(static_cast<int>(HotkeyId::NextZone), settings.nextZoneHotkey, settings.zoneMoving);
+    UpdateHotkey(static_cast<int>(HotkeyId::PrevZone), settings.prevZoneHotkey, settings.zoneMoving);
+}
+
+void FancyZones::UpdateLayoutShortcuts() noexcept
+{
+    for (size_t i = 0; i < m_layoutShortcutIds.size(); ++i)
+    {
+        UnregisterHotKey(m_window, static_cast<int>(HotkeyId::LayoutShortcutBase) + static_cast<int>(i));
+    }
+
+    m_layoutShortcutIds.clear();
+    for (const auto& option : LayoutHotkeys::instance().GetLayoutOptions())
+    {
+        if (option.shortcut && LayoutFromId(option.layoutId))
+        {
+            const int hotkeyId = static_cast<int>(HotkeyId::LayoutShortcutBase) + static_cast<int>(m_layoutShortcutIds.size());
+            UpdateHotkey(hotkeyId, *option.shortcut, true);
+            m_layoutShortcutIds.push_back(option.layoutId);
+        }
+    }
+}
+
 void FancyZones::SettingsUpdate(SettingId id)
 {
     switch (id)
@@ -1569,6 +1720,20 @@ void FancyZones::SettingsUpdate(SettingId id)
     case SettingId::NextTabHotkey:
     {
         UpdateHotkey(static_cast<int>(HotkeyId::NextTab), FancyZonesSettings::settings().nextTabHotkey, FancyZonesSettings::settings().windowSwitching);
+    }
+    break;
+    case SettingId::LayoutCycling:
+    case SettingId::NextLayoutHotkey:
+    case SettingId::PrevLayoutHotkey:
+    {
+        UpdateLayoutCyclingHotkeys();
+    }
+    break;
+    case SettingId::ZoneMoving:
+    case SettingId::NextZoneHotkey:
+    case SettingId::PrevZoneHotkey:
+    {
+        UpdateZoneMovingHotkeys();
     }
     break;
     case SettingId::MonitorRotation:
@@ -1667,20 +1832,84 @@ void FancyZones::ApplyQuickLayout(int key) noexcept
 
     // Find a custom zone set with this uuid and apply it
     auto layout = CustomLayouts::instance().GetLayout(layoutId.value());
-    if (!layout)
+    auto workArea = m_workAreaConfiguration.GetWorkAreaFromCursor();
+    if (layout && workArea)
+    {
+        ApplyLayoutToWorkArea(*workArea, layout.value());
+    }
+}
+
+void FancyZones::ApplyLayoutById(const std::wstring& layoutId) noexcept
+{
+    auto layout = LayoutFromId(layoutId);
+    auto workArea = m_workAreaConfiguration.GetWorkAreaFromCursor();
+    if (layout && workArea)
+    {
+        ApplyLayoutToWorkArea(*workArea, layout.value());
+    }
+}
+
+void FancyZones::CycleLayouts(bool reverse) noexcept
+{
+    auto workArea = m_workAreaConfiguration.GetWorkAreaFromCursor();
+    if (!workArea)
     {
         return;
     }
 
-    auto workArea = m_workAreaConfiguration.GetWorkAreaFromCursor();
-    if (workArea)
+    const auto layouts = GetCycleLayouts(FancyZonesSettings::settings().layoutCyclingFavoritesOnly);
+    if (layouts.empty())
     {
-        if (AppliedLayouts::instance().ApplyLayout(workArea->UniqueId(), layout.value()))
+        return;
+    }
+
+    // Start from the first (or last) layout when the applied one isn't in the cycle.
+    const size_t count = layouts.size();
+    size_t next = reverse ? count - 1 : 0;
+    if (const auto current = AppliedLayouts::instance().GetDeviceLayout(workArea->UniqueId()))
+    {
+        const auto currentId = LayoutIdOf(*current);
+        const auto iter = std::find_if(layouts.begin(), layouts.end(), [&currentId](const LayoutData& layout) {
+            return _wcsicmp(LayoutIdOf(layout).c_str(), currentId.c_str()) == 0;
+        });
+
+        if (iter != layouts.end())
         {
-            RefreshLayouts();
-            FlashZones();
-            AppliedLayouts::instance().SaveData();
+            const size_t index = static_cast<size_t>(std::distance(layouts.begin(), iter));
+            next = reverse ? (index + count - 1) % count : (index + 1) % count;
         }
+    }
+
+    ApplyLayoutToWorkArea(*workArea, layouts[next]);
+}
+
+void FancyZones::MoveWindowToAdjacentZone(bool reverse) noexcept
+{
+    const auto window = GetForegroundWindow();
+    if (!FancyZonesWindowProcessing::IsProcessableManually(window))
+    {
+        return;
+    }
+
+    const auto& settings = FancyZonesSettings::settings();
+    const HMONITOR monitor = settings.spanZonesAcrossMonitors ? nullptr : MonitorFromWindow(window, MONITOR_DEFAULTTONULL);
+    m_windowKeyboardSnapper.SnapByZoneIndex(window, monitor, reverse, settings.zoneMovingAcrossMonitors, m_workAreaConfiguration.GetAllWorkAreas(), FancyZonesUtils::GetMonitorsOrdered());
+}
+
+void FancyZones::ApplyLayoutToWorkArea(const WorkArea& workArea, LayoutData layout) noexcept
+{
+    // Templates get a fresh id per application, matching what the editor writes.
+    if (layout.type != FancyZonesDataTypes::ZoneSetLayoutType::Custom && FAILED(CoCreateGuid(&layout.uuid)))
+    {
+        Logger::error(L"Failed to create an ID for the applied layout");
+        return;
+    }
+
+    if (AppliedLayouts::instance().ApplyLayout(workArea.UniqueId(), layout))
+    {
+        RefreshLayouts();
+        FlashZones();
+        AppliedLayouts::instance().SaveData();
     }
 }
 

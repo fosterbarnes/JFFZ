@@ -27,6 +27,8 @@ namespace FancyZonesEditor
 
         public event SplitEventHandler Split;
 
+        public event Action<GridZone, int> Renumber;
+
         public event MouseEventHandler MergeDrag;
 
         public event MouseButtonEventHandler MergeComplete;
@@ -60,9 +62,10 @@ namespace FancyZonesEditor
             set { SetValue(IsSelectedProperty, value); }
         }
 
-        public GridZone(int spacing, MagneticSnap snapX, MagneticSnap snapY, Func<Orientation, int, bool> canSplit, GridData.Zone zone)
+        public GridZone(int spacing, MagneticSnap snapX, MagneticSnap snapY, Func<Orientation, int, bool> canSplit, GridData.Zone zone, int zoneCount)
         {
             InitializeComponent();
+            ContextMenu = ZoneNumberMenu.Create(() => zoneCount, () => zone.Index, (number) => Renumber?.Invoke(this, number));
             OnSelectionChanged();
             _splitter = new Rectangle
             {
@@ -196,6 +199,12 @@ namespace FancyZonesEditor
 
         protected override void OnMouseDown(MouseButtonEventArgs e)
         {
+            if (e.ChangedButton != MouseButton.Left)
+            {
+                base.OnMouseDown(e);
+                return;
+            }
+
             _mouseDownPos = _lastPos;
             base.OnMouseDown(e);
         }
@@ -235,6 +244,12 @@ namespace FancyZonesEditor
 
         protected override void OnMouseUp(MouseButtonEventArgs e)
         {
+            if (e.ChangedButton != MouseButton.Left)
+            {
+                base.OnMouseUp(e);
+                return;
+            }
+
             if (_inMergeDrag)
             {
                 Mouse.Capture(this, CaptureMode.None);

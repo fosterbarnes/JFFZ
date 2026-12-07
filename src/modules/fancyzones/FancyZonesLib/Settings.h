@@ -37,6 +37,7 @@ struct Settings
     bool openWindowOnActiveMonitor = false;
     bool restoreSize = false;
     bool quickLayoutSwitch = true;
+    int quickLayoutSwitchModifiers = 7; // bit flags: 1 = Win, 2 = Ctrl, 4 = Alt; always non-zero
     bool flashZonesOnQuickSwitch = true;
     bool use_cursorpos_editor_startupscreen = true;
     bool showZonesOnAllMonitors = false;
@@ -58,6 +59,14 @@ struct Settings
     PowerToysSettings::HotkeyObject prevTabHotkey = PowerToysSettings::HotkeyObject::from_settings(true, false, false, false, VK_PRIOR);
     bool monitorRotation = false;
     PowerToysSettings::HotkeyObject monitorRotationHotkey = PowerToysSettings::HotkeyObject::from_settings(false, false, true, false, 'X');
+    bool layoutCycling = false;
+    bool layoutCyclingFavoritesOnly = false;
+    PowerToysSettings::HotkeyObject nextLayoutHotkey = PowerToysSettings::HotkeyObject::from_settings(true, true, true, false, VK_NEXT);
+    PowerToysSettings::HotkeyObject prevLayoutHotkey = PowerToysSettings::HotkeyObject::from_settings(true, true, true, false, VK_PRIOR);
+    bool zoneMoving = false;
+    bool zoneMovingAcrossMonitors = false;
+    PowerToysSettings::HotkeyObject nextZoneHotkey = PowerToysSettings::HotkeyObject::from_settings(true, true, true, false, VK_OEM_PERIOD);
+    PowerToysSettings::HotkeyObject prevZoneHotkey = PowerToysSettings::HotkeyObject::from_settings(true, true, true, false, VK_OEM_COMMA);
     std::wstring excludedApps = L"";
     std::vector<std::wstring> excludedAppsArray;
 };

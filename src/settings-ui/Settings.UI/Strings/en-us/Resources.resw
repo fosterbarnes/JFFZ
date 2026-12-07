@@ -904,6 +904,12 @@ opera.exe</value>
     <value>FancyZones</value>
     <comment>{Locked="FancyZones"}</comment>
   </data>
+  <data name="FancyZones_RunAtStartup.Header" xml:space="preserve">
+    <value>Run at startup</value>
+  </data>
+  <data name="FancyZones_RunAtStartup.Description" xml:space="preserve">
+    <value>Launch FancyZones at login and show in system tray</value>
+  </data>
   <data name="FancyZones_ExcludeApps.Header" xml:space="preserve">
     <value>Excluded apps</value>
   </data>
@@ -933,6 +939,12 @@ opera.exe</value>
   </data>
   <data name="FancyZones_MonitorRotationHotkeyControl.Description" xml:space="preserve">
     <value>Hold this shortcut, then press Left or Right arrow to choose the rotation direction.</value>
+  </data>
+  <data name="FancyZones_EditorShortcut.Header" xml:space="preserve">
+    <value>Layout editor shortcut</value>
+  </data>
+  <data name="FancyZones_EditorShortcut.Description" xml:space="preserve">
+    <value>Opens the layout editor from anywhere</value>
   </data>
   <data name="FancyZones_LaunchEditorButtonControl.Header" xml:space="preserve">
     <value>Open layout editor</value>
@@ -2076,6 +2088,36 @@ Made with 💗 by Microsoft and the PowerToys community.</value>
   <data name="FancyZones_FlashZonesOnQuickSwitch.Content" xml:space="preserve">
     <value>Flash zones when switching layout</value>
   </data>
+  <data name="FancyZones_LayoutCycling.Header" xml:space="preserve">
+    <value>Cycle through layouts</value>
+  </data>
+  <data name="FancyZones_LayoutCycling.Description" xml:space="preserve">
+    <value>Switches the layout on the monitor under the mouse pointer, in editor order. Star layouts and set per-layout shortcuts in the editor.</value>
+  </data>
+  <data name="FancyZones_NextLayoutHotkeyControl.Header" xml:space="preserve">
+    <value>Next layout</value>
+  </data>
+  <data name="FancyZones_PrevLayoutHotkeyControl.Header" xml:space="preserve">
+    <value>Previous layout</value>
+  </data>
+  <data name="FancyZones_LayoutCyclingFavoritesOnly.Content" xml:space="preserve">
+    <value>Only cycle through favorite layouts</value>
+  </data>
+  <data name="FancyZones_ZoneMoving.Header" xml:space="preserve">
+    <value>Move window between zones</value>
+  </data>
+  <data name="FancyZones_ZoneMoving.Description" xml:space="preserve">
+    <value>Moves the focused window to the next or previous zone by zone number</value>
+  </data>
+  <data name="FancyZones_NextZoneHotkeyControl.Header" xml:space="preserve">
+    <value>Next zone</value>
+  </data>
+  <data name="FancyZones_PrevZoneHotkeyControl.Header" xml:space="preserve">
+    <value>Previous zone</value>
+  </data>
+  <data name="FancyZones_ZoneMovingAcrossMonitors.Content" xml:space="preserve">
+    <value>After the last zone, continue on the next monitor</value>
+  </data>
   <data name="FancyZones_Layouts.Header" xml:space="preserve">
     <value>Layouts</value>
   </data>
@@ -2084,6 +2126,12 @@ Made with 💗 by Microsoft and the PowerToys community.</value>
   </data>
   <data name="FancyZones_QuickLayoutSwitch.Description" xml:space="preserve">
     <value>Layout-specific shortcuts can be configured in the editor</value>
+  </data>
+  <data name="FancyZones_QuickLayoutModifiers.Header" xml:space="preserve">
+    <value>Layout switch modifier keys</value>
+  </data>
+  <data name="FancyZones_QuickLayoutModifiers.Description" xml:space="preserve">
+    <value>Hold these keys with a number key to switch layouts. At least one must stay checked.</value>
   </data>
   <data name="Activation_Shortcut.Header" xml:space="preserve">
     <value>Activation shortcut</value>

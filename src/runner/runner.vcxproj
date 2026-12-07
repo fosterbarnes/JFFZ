@@ -122,7 +122,6 @@
     <CopyFileToFolders Include="..\modules\fancyzones\FancyZonesLib\icon.ico" Condition="'$(FancyZonesStandalone)' == 'true'">
       <DeploymentContent>true</DeploymentContent>
       <DestinationFolders>$(OutDir)\svgs</DestinationFolders>
-      <TargetPath>svgs\FancyZones.ico</TargetPath>
     </CopyFileToFolders>
     <CopyFileToFolders Include="svgs\icon.ico" Condition="'$(FancyZonesStandalone)' != 'true'">
       <DeploymentContent>true</DeploymentContent>

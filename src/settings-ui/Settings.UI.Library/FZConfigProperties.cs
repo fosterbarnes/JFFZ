@@ -16,11 +16,17 @@ namespace Microsoft.PowerToys.Settings.UI.Library
         public const int VkNext = 0x22;
         public const int VkPrior = 0x21;
         public const int VkX = 0x58;
+        public const int VkOemComma = 0xbc;
+        public const int VkOemPeriod = 0xbe;
 
         public static readonly HotkeySettings DefaultEditorHotkeyValue = new HotkeySettings(true, false, false, true, VkOem3);
         public static readonly HotkeySettings DefaultNextTabHotkeyValue = new HotkeySettings(true, false, false, false, VkNext);
         public static readonly HotkeySettings DefaultPrevTabHotkeyValue = new HotkeySettings(true, false, false, false, VkPrior);
         public static readonly HotkeySettings DefaultMonitorRotationHotkeyValue = new HotkeySettings(false, false, true, false, VkX);
+        public static readonly HotkeySettings DefaultNextLayoutHotkeyValue = new HotkeySettings(true, true, true, false, VkNext);
+        public static readonly HotkeySettings DefaultPrevLayoutHotkeyValue = new HotkeySettings(true, true, true, false, VkPrior);
+        public static readonly HotkeySettings DefaultNextZoneHotkeyValue = new HotkeySettings(true, true, true, false, VkOemPeriod);
+        public static readonly HotkeySettings DefaultPrevZoneHotkeyValue = new HotkeySettings(true, true, true, false, VkOemComma);
 
         public FZConfigProperties()
         {
@@ -37,6 +43,7 @@ namespace Microsoft.PowerToys.Settings.UI.Library
             FancyzonesOpenWindowOnActiveMonitor = new BoolProperty();
             FancyzonesRestoreSize = new BoolProperty();
             FancyzonesQuickLayoutSwitch = new BoolProperty(ConfigDefaults.DefaultFancyzonesQuickLayoutSwitch);
+            FancyzonesQuickLayoutSwitchModifiers = new IntProperty(ConfigDefaults.DefaultFancyzonesQuickLayoutSwitchModifiers);
             FancyzonesFlashZonesOnQuickSwitch = new BoolProperty(ConfigDefaults.DefaultFancyzonesFlashZonesOnQuickSwitch);
             UseCursorposEditorStartupscreen = new BoolProperty(ConfigDefaults.DefaultUseCursorposEditorStartupscreen);
             FancyzonesShowOnAllMonitors = new BoolProperty();
@@ -49,6 +56,14 @@ namespace Microsoft.PowerToys.Settings.UI.Library
             FancyzonesPrevTabHotkey = new KeyboardKeysProperty(DefaultPrevTabHotkeyValue);
             FancyzonesMonitorRotation = new BoolProperty();
             FancyzonesMonitorRotationHotkey = new KeyboardKeysProperty(DefaultMonitorRotationHotkeyValue);
+            FancyzonesLayoutCycling = new BoolProperty();
+            FancyzonesLayoutCyclingFavoritesOnly = new BoolProperty();
+            FancyzonesNextLayoutHotkey = new KeyboardKeysProperty(DefaultNextLayoutHotkeyValue);
+            FancyzonesPrevLayoutHotkey = new KeyboardKeysProperty(DefaultPrevLayoutHotkeyValue);
+            FancyzonesZoneMoving = new BoolProperty();
+            FancyzonesZoneMovingAcrossMonitors = new BoolProperty();
+            FancyzonesNextZoneHotkey = new KeyboardKeysProperty(DefaultNextZoneHotkeyValue);
+            FancyzonesPrevZoneHotkey = new KeyboardKeysProperty(DefaultPrevZoneHotkeyValue);
             FancyzonesMakeDraggedWindowTransparent = new BoolProperty();
             FancyzonesAllowPopupWindowSnap = new BoolProperty();
             FancyzonesAllowChildWindowSnap = new BoolProperty();
@@ -100,6 +115,9 @@ namespace Microsoft.PowerToys.Settings.UI.Library
         [JsonPropertyName("fancyzones_quickLayoutSwitch")]
         public BoolProperty FancyzonesQuickLayoutSwitch { get; set; }
 
+        [JsonPropertyName("fancyzones_quickLayoutSwitchModifiers")]
+        public IntProperty FancyzonesQuickLayoutSwitchModifiers { get; set; }
+
         [JsonPropertyName("fancyzones_flashZonesOnQuickSwitch")]
         public BoolProperty FancyzonesFlashZonesOnQuickSwitch { get; set; }
 
@@ -148,6 +166,30 @@ namespace Microsoft.PowerToys.Settings.UI.Library
 
         [JsonPropertyName("fancyzones_monitorRotation_hotkey")]
         public KeyboardKeysProperty FancyzonesMonitorRotationHotkey { get; set; }
+
+        [JsonPropertyName("fancyzones_layoutCycling")]
+        public BoolProperty FancyzonesLayoutCycling { get; set; }
+
+        [JsonPropertyName("fancyzones_layoutCyclingFavoritesOnly")]
+        public BoolProperty FancyzonesLayoutCyclingFavoritesOnly { get; set; }
+
+        [JsonPropertyName("fancyzones_nextLayout_hotkey")]
+        public KeyboardKeysProperty FancyzonesNextLayoutHotkey { get; set; }
+
+        [JsonPropertyName("fancyzones_prevLayout_hotkey")]
+        public KeyboardKeysProperty FancyzonesPrevLayoutHotkey { get; set; }
+
+        [JsonPropertyName("fancyzones_zoneMoving")]
+        public BoolProperty FancyzonesZoneMoving { get; set; }
+
+        [JsonPropertyName("fancyzones_zoneMovingAcrossMonitors")]
+        public BoolProperty FancyzonesZoneMovingAcrossMonitors { get; set; }
+
+        [JsonPropertyName("fancyzones_nextZone_hotkey")]
+        public KeyboardKeysProperty FancyzonesNextZoneHotkey { get; set; }
+
+        [JsonPropertyName("fancyzones_prevZone_hotkey")]
+        public KeyboardKeysProperty FancyzonesPrevZoneHotkey { get; set; }
 
         [JsonPropertyName("fancyzones_excluded_apps")]
         public StringProperty FancyzonesExcludedApps { get; set; }

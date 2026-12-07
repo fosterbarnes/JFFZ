@@ -27,6 +27,8 @@ namespace FancyZonesEditorCommon.Data
     [JsonSerializable(typeof(LayoutTemplates.TemplateLayoutWrapper))]
     [JsonSerializable(typeof(LayoutHotkeys.LayoutHotkeysWrapper))]
     [JsonSerializable(typeof(LayoutHotkeys.LayoutHotkeyWrapper))]
+    [JsonSerializable(typeof(LayoutHotkeys.LayoutOptionWrapper))]
+    [JsonSerializable(typeof(LayoutHotkeys.LayoutShortcutWrapper))]
     [JsonSerializable(typeof(EditorParameters.ParamsWrapper))]
     [JsonSerializable(typeof(EditorParameters.NativeMonitorDataWrapper))]
     [JsonSerializable(typeof(DefaultLayouts.DefaultLayoutsListWrapper))]

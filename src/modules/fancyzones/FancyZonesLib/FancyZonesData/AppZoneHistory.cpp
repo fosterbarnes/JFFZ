@@ -12,6 +12,32 @@
 #include <FancyZonesLib/VirtualDesktop.h>
 #include <FancyZonesLib/util.h>
 
+namespace
+{
+    // EXE path, plus "|<key>" when the window publishes a history key atom, so windows of one EXE
+    // can keep separate zone history. Empty when the path or a published key cannot be read.
+    std::wstring GetAppZoneHistoryKey(HWND window)
+    {
+        auto processPath = get_process_path_waiting_uwp(window);
+        const auto atom = static_cast<ATOM>(reinterpret_cast<UINT_PTR>(
+            ::GetPropW(window, ZonedWindowProperties::PropertyAppZoneHistoryKey)));
+        if (processPath.empty() || atom == 0)
+        {
+            return processPath;
+        }
+
+        wchar_t name[256]{};
+        const auto length = ::GlobalGetAtomNameW(atom, name, ARRAYSIZE(name));
+        if (length == 0)
+        {
+            Logger::error(L"Failed to read app zone history key atom");
+            return {};
+        }
+
+        return processPath + L"|" + std::wstring(name, length);
+    }
+}
+
 namespace JsonUtils
 {
     struct AppZoneHistoryJSON
@@ -316,12 +342,17 @@ void AppZoneHistory::AdjustWorkAreaIds(const std::vector<FancyZonesDataTypes::Mo
 
 bool AppZoneHistory::SetAppLastZones(HWND window, const FancyZonesDataTypes::WorkAreaId& workAreaId, const GUID& layoutId, const ZoneIndexSet& zoneIndexSet)
 {
+    if (FancyZonesWindowProperties::IsExcludedFromAppZoneHistory(window))
+    {
+        return false;
+    }
+
     if (IsAnotherWindowOfApplicationInstanceZoned(window, workAreaId))
     {
         return false;
     }
 
-    auto processPath = get_process_path_waiting_uwp(window);
+    auto processPath = GetAppZoneHistoryKey(window);
     if (processPath.empty())
     {
         return false;
@@ -378,7 +409,12 @@ bool AppZoneHistory::SetAppLastZones(HWND window, const FancyZonesDataTypes::Wor
 
 bool AppZoneHistory::RemoveAppLastZone(HWND window, const FancyZonesDataTypes::WorkAreaId& workAreaId, const GUID& layoutId)
 {
-    auto processPath = get_process_path_waiting_uwp(window);
+    if (FancyZonesWindowProperties::IsExcludedFromAppZoneHistory(window))
+    {
+        return false;
+    }
+
+    auto processPath = GetAppZoneHistoryKey(window);
     if (processPath.empty())
     {
         return false;
@@ -416,6 +452,11 @@ bool AppZoneHistory::RemoveAppLastZone(HWND window, const FancyZonesDataTypes::W
             auto windowZoneStamps = FancyZonesWindowProperties::RetrieveZoneIndexProperty(window);
             for (auto placedWindow : data->processIdToHandleMap)
             {
+                if (FancyZonesWindowProperties::IsExcludedFromAppZoneHistory(placedWindow.second))
+                {
+                    continue;
+                }
+
                 auto placedWindowZoneStamps = FancyZonesWindowProperties::RetrieveZoneIndexProperty(placedWindow.second);
                 if (IsWindow(placedWindow.second) && (windowZoneStamps == placedWindowZoneStamps))
                 {
@@ -494,7 +535,12 @@ std::optional<FancyZonesDataTypes::AppZoneHistoryData> AppZoneHistory::GetZoneHi
 
 bool AppZoneHistory::IsAnotherWindowOfApplicationInstanceZoned(HWND window, const FancyZonesDataTypes::WorkAreaId& workAreaId) const noexcept
 {
-    auto processPath = get_process_path_waiting_uwp(window);
+    if (FancyZonesWindowProperties::IsExcludedFromAppZoneHistory(window))
+    {
+        return false;
+    }
+
+    auto processPath = GetAppZoneHistoryKey(window);
     if (!processPath.empty())
     {
         auto history = m_history.find(processPath);
@@ -514,7 +560,8 @@ bool AppZoneHistory::IsAnotherWindowOfApplicationInstanceZoned(HWND window, cons
                     {
                         return false;
                     }
-                    else if (processIdIt->second != window && IsWindow(processIdIt->second))
+                    else if (processIdIt->second != window && IsWindow(processIdIt->second) &&
+                             !FancyZonesWindowProperties::IsExcludedFromAppZoneHistory(processIdIt->second))
                     {
                         return true;
                     }
@@ -528,7 +575,12 @@ bool AppZoneHistory::IsAnotherWindowOfApplicationInstanceZoned(HWND window, cons
 
 ZoneIndexSet AppZoneHistory::GetAppLastZoneIndexSet(HWND window, const FancyZonesDataTypes::WorkAreaId& workAreaId, const GUID& layoutId) const
 {
-    auto processPath = get_process_path_waiting_uwp(window);
+    if (FancyZonesWindowProperties::IsExcludedFromAppZoneHistory(window))
+    {
+        return {};
+    }
+
+    auto processPath = GetAppZoneHistoryKey(window);
     if (processPath.empty())
     {
         Logger::error("Process path is empty");

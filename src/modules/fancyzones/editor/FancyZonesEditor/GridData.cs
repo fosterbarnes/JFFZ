@@ -443,6 +443,22 @@ namespace FancyZonesEditor
             FromModel(_model);
         }
 
+        // Swaps the numbers of two zones. Zone numbers are list positions, so this swaps list entries.
+        public void SwapZones(int first, int second)
+        {
+            Logger.LogTrace();
+            if (first == second || first < 0 || second < 0 || first >= _zones.Count || second >= _zones.Count)
+            {
+                return;
+            }
+
+            (_zones[first], _zones[second]) = (_zones[second], _zones[first]);
+
+            // Restore invariants
+            ZonesToModel(_model);
+            FromModel(_model);
+        }
+
         public bool CanSplit(int zoneIndex, int position, Orientation orientation)
         {
             Zone zone = _zones[zoneIndex];

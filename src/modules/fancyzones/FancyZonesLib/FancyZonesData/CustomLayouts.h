@@ -68,11 +68,13 @@ public:
     std::optional<LayoutData> GetLayout(const GUID& id) const noexcept;
     std::optional<FancyZonesDataTypes::CustomLayoutData> GetCustomLayoutData(const GUID& id) const noexcept;
     const TCustomLayoutMap& GetAllLayouts() const noexcept;
+    const std::vector<GUID>& GetLayoutOrder() const noexcept;
 
 private:
     CustomLayouts();
     ~CustomLayouts() = default;
 
     TCustomLayoutMap m_layouts;
+    std::vector<GUID> m_order;
     std::unique_ptr<FileWatcher> m_fileWatcher;
 };

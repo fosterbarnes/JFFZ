@@ -381,3 +381,8 @@ deps/vcpkg/
 
 # Superpowers-generated docs (specs, design, plans) — local-only, not committed
 docs/superpowers/
+
+# base script pipeline: last built platform and root build logs
+.version/versionBuild
+.installer/Output/
+build.*.binlog

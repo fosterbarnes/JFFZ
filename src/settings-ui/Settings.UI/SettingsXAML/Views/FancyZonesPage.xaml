@@ -19,13 +19,41 @@
                     <tkcontrols:SettingsCard
                         Name="FancyZonesEnableToggleControlHeaderText"
                         x:Uid="FancyZones_EnableToggleControl_HeaderText"
-                        HeaderIcon="{ui:BitmapIcon Source=/Assets/Settings/Icons/FancyZones.png}">
+                        HeaderIcon="{ui:BitmapIcon Source=/Assets/Settings/Icons/FancyZones.png}"
+                        MinHeight="0"
+                        Padding="16,7">
                         <ToggleSwitch
                             x:Uid="ToggleSwitch"
                             AutomationProperties.AutomationId="EnableFancyZonesToggleSwitch"
                             IsOn="{x:Bind ViewModel.IsEnabled, Mode=TwoWay}" />
                     </tkcontrols:SettingsCard>
                 </controls:GPOInfoControl>
+                <controls:GPOInfoControl ShowWarning="{x:Bind ViewModel.IsRunAtStartupGPOManaged, Mode=OneWay}">
+                    <tkcontrols:SettingsCard
+                        x:Uid="FancyZones_RunAtStartup"
+                        HeaderIcon="{ui:FontIcon Glyph=&#xE7C3;}"
+                        IsEnabled="{x:Bind ViewModel.IsRunAtStartupGPOManaged, Mode=OneWay, Converter={StaticResource BoolNegationConverter}}"
+                        MinHeight="0"
+                        Padding="16,7">
+                        <ToggleSwitch
+                            AutomationProperties.AutomationId="FancyZonesRunAtStartupToggle"
+                            IsOn="{x:Bind ViewModel.Startup, Mode=TwoWay}" />
+                    </tkcontrols:SettingsCard>
+                </controls:GPOInfoControl>
+                <tkcontrols:SettingsCard
+                    x:Uid="ColorModeHeader"
+                    HeaderIcon="{ui:FontIcon Glyph=&#xE790;}"
+                    MinHeight="0"
+                    Padding="16,7"
+                    Visibility="{x:Bind ViewModel.AppThemeSettingVisibility, Mode=OneWay}">
+                    <ComboBox
+                        MinWidth="{StaticResource SettingActionControlMinWidth}"
+                        SelectedIndex="{x:Bind ViewModel.AppThemeIndex, Mode=TwoWay}">
+                        <ComboBoxItem x:Uid="Radio_Theme_Dark" />
+                        <ComboBoxItem x:Uid="Radio_Theme_Light" />
+                        <ComboBoxItem x:Uid="Radio_Theme_Default" />
+                    </ComboBox>
+                </tkcontrols:SettingsCard>
                 <controls:SettingsGroup x:Uid="FancyZones_Editor_GroupSettings" IsEnabled="{x:Bind ViewModel.IsEnabled, Mode=OneWay}">
                     <tkcontrols:SettingsCard
                         Name="FancyZonesLaunchEditorButtonControl"
@@ -37,8 +65,8 @@
                         IsClickEnabled="True" />
 
                     <tkcontrols:SettingsCard
-                        Name="ActivationShortcut"
-                        x:Uid="Activation_Shortcut"
+                        Name="FancyZonesEditorShortcut"
+                        x:Uid="FancyZones_EditorShortcut"
                         HeaderIcon="{ui:FontIcon Glyph=&#xEDA7;}">
                         <controls:ShortcutControl HotkeySettings="{x:Bind Path=ViewModel.EditorHotkey, Mode=TwoWay}" />
                     </tkcontrols:SettingsCard>
@@ -54,6 +82,69 @@
                     </tkcontrols:SettingsCard>
                 </controls:SettingsGroup>
 
+
+                <controls:SettingsGroup x:Uid="FancyZones_Layouts" IsEnabled="{x:Bind ViewModel.IsEnabled, Mode=OneWay}">
+                    <tkcontrols:SettingsExpander
+                        Name="FancyZonesQuickLayoutSwitch"
+                        x:Uid="FancyZones_QuickLayoutSwitch"
+                        HeaderIcon="{ui:FontIcon Glyph=&#xEDA7;}">
+                        <ToggleSwitch
+                            x:Uid="ToggleSwitch"
+                            AutomationProperties.Name="FancyZonesQuickLayoutSwitch"
+                            IsOn="{x:Bind ViewModel.QuickLayoutSwitch, Mode=TwoWay}" />
+                        <tkcontrols:SettingsExpander.Items>
+                            <tkcontrols:SettingsCard
+                                Name="FancyZonesFlashZonesOnQuickSwitch"
+                                ContentAlignment="Left"
+                                IsEnabled="{x:Bind ViewModel.QuickSwitchEnabled, Mode=OneWay}">
+                                <CheckBox x:Uid="FancyZones_FlashZonesOnQuickSwitch" IsChecked="{x:Bind ViewModel.FlashZonesOnQuickSwitch, Mode=TwoWay}" />
+                            </tkcontrols:SettingsCard>
+                            <tkcontrols:SettingsCard
+                                Name="FancyZonesQuickLayoutModifiers"
+                                x:Uid="FancyZones_QuickLayoutModifiers"
+                                IsEnabled="{x:Bind ViewModel.QuickSwitchEnabled, Mode=OneWay}">
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <CheckBox Content="Win" IsChecked="{x:Bind ViewModel.QuickLayoutSwitchWin, Mode=TwoWay}" />
+                                    <CheckBox Content="Ctrl" IsChecked="{x:Bind ViewModel.QuickLayoutSwitchCtrl, Mode=TwoWay}" />
+                                    <CheckBox Content="Alt" IsChecked="{x:Bind ViewModel.QuickLayoutSwitchAlt, Mode=TwoWay}" />
+                                </StackPanel>
+                            </tkcontrols:SettingsCard>
+                        </tkcontrols:SettingsExpander.Items>
+                    </tkcontrols:SettingsExpander>
+
+                    <tkcontrols:SettingsExpander
+                        Name="FancyZonesLayoutCycling"
+                        x:Uid="FancyZones_LayoutCycling"
+                        HeaderIcon="{ui:FontIcon Glyph=&#xE8EE;}"
+                        IsExpanded="True">
+                        <ToggleSwitch
+                            x:Uid="ToggleSwitch"
+                            AutomationProperties.Name="FancyZonesLayoutCyclingToggle"
+                            IsOn="{x:Bind ViewModel.LayoutCycling, Mode=TwoWay}" />
+                        <tkcontrols:SettingsExpander.Items>
+                            <!--  HACK: For some weird reason, a Shortcut Control is not working correctly if it's the first item in the expander, so we add an invisible card as the first one.  -->
+                            <tkcontrols:SettingsCard Name="FancyZonesLayoutCyclingPlaceholder" Visibility="Collapsed" />
+                            <tkcontrols:SettingsCard
+                                Name="FancyZonesNextLayoutHotkeyControl"
+                                x:Uid="FancyZones_NextLayoutHotkeyControl"
+                                IsEnabled="{x:Bind ViewModel.LayoutCyclingCategoryEnabled, Mode=OneWay}">
+                                <controls:ShortcutControl HotkeySettings="{x:Bind Path=ViewModel.NextLayoutHotkey, Mode=TwoWay}" />
+                            </tkcontrols:SettingsCard>
+                            <tkcontrols:SettingsCard
+                                Name="FancyZonesPrevLayoutHotkeyControl"
+                                x:Uid="FancyZones_PrevLayoutHotkeyControl"
+                                IsEnabled="{x:Bind ViewModel.LayoutCyclingCategoryEnabled, Mode=OneWay}">
+                                <controls:ShortcutControl HotkeySettings="{x:Bind Path=ViewModel.PrevLayoutHotkey, Mode=TwoWay}" />
+                            </tkcontrols:SettingsCard>
+                            <tkcontrols:SettingsCard
+                                Name="FancyZonesLayoutCyclingFavoritesOnly"
+                                ContentAlignment="Left"
+                                IsEnabled="{x:Bind ViewModel.LayoutCyclingCategoryEnabled, Mode=OneWay}">
+                                <CheckBox x:Uid="FancyZones_LayoutCyclingFavoritesOnly" IsChecked="{x:Bind ViewModel.LayoutCyclingFavoritesOnly, Mode=TwoWay}" />
+                            </tkcontrols:SettingsCard>
+                        </tkcontrols:SettingsExpander.Items>
+                    </tkcontrols:SettingsExpander>
+                </controls:SettingsGroup>
 
                 <controls:SettingsGroup
                     x:Name="ZonesSettingsGroup"
@@ -237,6 +328,39 @@
                     </tkcontrols:SettingsExpander>
 
                     <tkcontrols:SettingsExpander
+                        Name="FancyZonesZoneMoving"
+                        x:Uid="FancyZones_ZoneMoving"
+                        HeaderIcon="{ui:FontIcon Glyph=&#xE72A;}"
+                        IsExpanded="True">
+                        <ToggleSwitch
+                            x:Uid="ToggleSwitch"
+                            AutomationProperties.Name="FancyZonesZoneMovingToggle"
+                            IsOn="{x:Bind ViewModel.ZoneMoving, Mode=TwoWay}" />
+                        <tkcontrols:SettingsExpander.Items>
+                            <!--  HACK: For some weird reason, a Shortcut Control is not working correctly if it's the first item in the expander, so we add an invisible card as the first one.  -->
+                            <tkcontrols:SettingsCard Name="FancyZonesZoneMovingPlaceholder" Visibility="Collapsed" />
+                            <tkcontrols:SettingsCard
+                                Name="FancyZonesNextZoneHotkeyControl"
+                                x:Uid="FancyZones_NextZoneHotkeyControl"
+                                IsEnabled="{x:Bind ViewModel.ZoneMovingCategoryEnabled, Mode=OneWay}">
+                                <controls:ShortcutControl HotkeySettings="{x:Bind Path=ViewModel.NextZoneHotkey, Mode=TwoWay}" />
+                            </tkcontrols:SettingsCard>
+                            <tkcontrols:SettingsCard
+                                Name="FancyZonesPrevZoneHotkeyControl"
+                                x:Uid="FancyZones_PrevZoneHotkeyControl"
+                                IsEnabled="{x:Bind ViewModel.ZoneMovingCategoryEnabled, Mode=OneWay}">
+                                <controls:ShortcutControl HotkeySettings="{x:Bind Path=ViewModel.PrevZoneHotkey, Mode=TwoWay}" />
+                            </tkcontrols:SettingsCard>
+                            <tkcontrols:SettingsCard
+                                Name="FancyZonesZoneMovingAcrossMonitors"
+                                ContentAlignment="Left"
+                                IsEnabled="{x:Bind ViewModel.ZoneMovingCategoryEnabled, Mode=OneWay}">
+                                <CheckBox x:Uid="FancyZones_ZoneMovingAcrossMonitors" IsChecked="{x:Bind ViewModel.ZoneMovingAcrossMonitors, Mode=TwoWay}" />
+                            </tkcontrols:SettingsCard>
+                        </tkcontrols:SettingsExpander.Items>
+                    </tkcontrols:SettingsExpander>
+
+                    <tkcontrols:SettingsExpander
                         Name="FancyZonesOverrideSnapHotkeys"
                         x:Uid="FancyZones_OverrideSnapHotkeys"
                         HeaderIcon="{ui:FontIcon Glyph=&#xE90C;}"
@@ -279,26 +403,6 @@
                     </tkcontrols:SettingsExpander>
                 </controls:SettingsGroup>
 
-                <controls:SettingsGroup x:Uid="FancyZones_Layouts" IsEnabled="{x:Bind ViewModel.IsEnabled, Mode=OneWay}">
-                    <tkcontrols:SettingsExpander
-                        Name="FancyZonesQuickLayoutSwitch"
-                        x:Uid="FancyZones_QuickLayoutSwitch"
-                        HeaderIcon="{ui:FontIcon Glyph=&#xEDA7;}">
-                        <ToggleSwitch
-                            x:Uid="ToggleSwitch"
-                            AutomationProperties.Name="FancyZonesQuickLayoutSwitch"
-                            IsOn="{x:Bind ViewModel.QuickLayoutSwitch, Mode=TwoWay}" />
-                        <tkcontrols:SettingsExpander.Items>
-                            <tkcontrols:SettingsCard
-                                Name="FancyZonesFlashZonesOnQuickSwitch"
-                                ContentAlignment="Left"
-                                IsEnabled="{x:Bind ViewModel.QuickSwitchEnabled, Mode=OneWay}">
-                                <CheckBox x:Uid="FancyZones_FlashZonesOnQuickSwitch" IsChecked="{x:Bind ViewModel.FlashZonesOnQuickSwitch, Mode=TwoWay}" />
-                            </tkcontrols:SettingsCard>
-                        </tkcontrols:SettingsExpander.Items>
-                    </tkcontrols:SettingsExpander>
-                </controls:SettingsGroup>
-
                 <controls:SettingsGroup x:Uid="ExcludedApps" IsEnabled="{x:Bind ViewModel.IsEnabled, Mode=OneWay}">
 
                     <tkcontrols:SettingsExpander
@@ -328,7 +432,7 @@
         </controls:SettingsPageControl.ModuleContent>
 
         <controls:SettingsPageControl.PrimaryLinks>
-            <controls:PageLink x:Uid="LearnMore_FancyZones" Link="https://aka.ms/PowerToysOverview_FancyZones" />
+            <controls:PageLink x:Uid="LearnMore_FancyZones" Link="https://github.com/fosterbarnes/JustFuckingFancyZones" />
         </controls:SettingsPageControl.PrimaryLinks>
     </controls:SettingsPageControl>
 </local:NavigablePage>

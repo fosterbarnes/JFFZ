@@ -36,6 +36,7 @@ namespace FancyZonesEditor
 
         private ContentDialog _openedDialog;
         private TextBlock _createLayoutAnnounce;
+        private bool _continueEditingZones;
 
         private bool haveTriedToGetFocusAlready;
 
@@ -314,6 +315,11 @@ namespace FancyZonesEditor
         {
             Logger.LogTrace();
 
+            if (_openedDialog == EditLayoutDialog)
+            {
+                App.Overlay.EndEditing(_settings.SelectedModel);
+            }
+
             App.FancyZonesEditorIO.SerializeAppliedLayouts();
             App.FancyZonesEditorIO.SerializeCustomLayouts();
             App.FancyZonesEditorIO.SerializeLayoutHotkeys();
@@ -343,6 +349,7 @@ namespace FancyZonesEditor
             var dataContext = ((FrameworkElement)sender).DataContext;
             Select((LayoutModel)dataContext);
 
+            _continueEditingZones = false;
             App.Overlay.StartEditing(_settings.SelectedModel);
 
             Keyboard.ClearFocus();
@@ -355,6 +362,7 @@ namespace FancyZonesEditor
             Logger.LogTrace();
             var dataContext = ((FrameworkElement)sender).DataContext;
             Select((LayoutModel)dataContext);
+            _continueEditingZones = true;
             EditLayoutDialog.Hide();
             Hide();
             App.Overlay.OpenEditor(_settings.SelectedModel);
@@ -440,6 +448,18 @@ namespace FancyZonesEditor
             App.Overlay.EndEditing(null);
             LayoutModel model = _settings.SelectedModel;
 
+            // A key combination can only apply one layout, so the saved one takes it from any other.
+            if (model.Shortcut != null)
+            {
+                foreach (LayoutModel other in MainWindowSettingsModel.AllModels)
+                {
+                    if (other != model && other.Shortcut == model.Shortcut)
+                    {
+                        other.Shortcut = null;
+                    }
+                }
+            }
+
             // update current settings
             if (model == _settings.AppliedModel)
             {
@@ -499,6 +519,61 @@ namespace FancyZonesEditor
             }
         }
 
+        private void FavoriteLayout_Click(object sender, RoutedEventArgs e)
+        {
+            if (((FrameworkElement)sender).DataContext is not LayoutModel model)
+            {
+                return;
+            }
+
+            model.IsFavorite = !model.IsFavorite;
+            App.FancyZonesEditorIO.SerializeLayoutHotkeys();
+        }
+
+        // Records a key combination into the edited layout. Modifier presses alone wait for the
+        // main key; Tab, Enter, and Escape keep their dialog behavior.
+        private void LayoutShortcutBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            LayoutModel model = _settings.SelectedModel;
+            Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (model == null || key is Key.Tab or Key.Enter or Key.Escape)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            ModifierKeys modifiers = Keyboard.Modifiers;
+            if (modifiers == ModifierKeys.None)
+            {
+                if (key is Key.Back or Key.Delete)
+                {
+                    model.Shortcut = null;
+                }
+
+                return;
+            }
+
+            if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+            {
+                return;
+            }
+
+            model.Shortcut = new LayoutShortcut(
+                modifiers.HasFlag(ModifierKeys.Windows),
+                modifiers.HasFlag(ModifierKeys.Control),
+                modifiers.HasFlag(ModifierKeys.Alt),
+                modifiers.HasFlag(ModifierKeys.Shift),
+                KeyInterop.VirtualKeyFromKey(key));
+        }
+
+        private void ClearLayoutShortcut_Click(object sender, RoutedEventArgs e)
+        {
+            if (_settings.SelectedModel != null)
+            {
+                _settings.SelectedModel.Shortcut = null;
+            }
+        }
+
         private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
         {
             Announce(sender.Name, FancyZonesEditor.Properties.Resources.Edit_Layout_Open_Announce);
@@ -507,6 +582,14 @@ namespace FancyZonesEditor
 
         private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args)
         {
+            // Escape and other dismissals must restore unsaved edits too. The zone editor
+            // keeps the backup until its own Save/Cancel; the dialog Save already cleared it.
+            if (sender == EditLayoutDialog && !_continueEditingZones)
+            {
+                App.Overlay.EndEditing(_settings.SelectedModel);
+                Select(_settings.AppliedModel);
+            }
+
             _openedDialog = null;
         }
 

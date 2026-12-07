@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Linq;
 using System.Runtime.CompilerServices;
 
 using FancyZonesEditor.Models;
@@ -161,6 +162,15 @@ namespace FancyZonesEditor
         }
 
         private static ObservableCollection<LayoutModel> _customModels = new ObservableCollection<LayoutModel>();
+
+        // Templates followed by custom layouts, the same order FancyZones cycles through.
+        public static IEnumerable<LayoutModel> AllModels
+        {
+            get
+            {
+                return TemplateModels.Concat(CustomModels);
+            }
+        }
 
         public static int CustomModelsCount
         {

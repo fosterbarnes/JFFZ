@@ -1,7 +1,10 @@
 #include "pch.h"
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 #include <FancyZonesLib/FancyZonesData/AppZoneHistory.h>
+#include <FancyZonesLib/FancyZonesWindowProperties.h>
 
 #include "util.h"
 #include <modules/fancyzones/FancyZonesLib/util.h>
@@ -218,6 +221,106 @@ namespace FancyZonesUnitTests
 
             const int expectedZoneIndex = 1;
             Assert::IsFalse(AppZoneHistory::instance().SetAppLastZones(window, workAreaId, layoutId, { expectedZoneIndex }));
+        }
+
+        TEST_METHOD (AppLastZoneExcludedWindow)
+        {
+            const auto historyFile = std::filesystem::path(AppZoneHistory::AppZoneHistoryFileName());
+            Assert::IsTrue(historyFile.filename() == L"test-app-zone-history.json");
+            auto& history = AppZoneHistory::instance();
+            history.SetAppZoneHistory({});
+
+            // Same-thread hidden HWNDs allow deterministic destruction without mock window threads.
+            const auto window = CreateWindowExW(0, L"STATIC", L"", WS_POPUP,
+                                               0, 0, 100, 100, nullptr, nullptr, m_hInst, nullptr);
+            auto destroyWindow = wil::scope_exit([&] {
+                FancyZonesWindowProperties::RemoveZoneIndexProperty(window);
+                if (window)
+                {
+                    DestroyWindow(window);
+                }
+                history.SetAppZoneHistory({});
+            });
+            Assert::IsNotNull(window);
+            const auto excluded = CreateWindowExW(0, L"STATIC", L"", WS_POPUP,
+                                                 0, 0, 100, 100, nullptr, nullptr, m_hInst, nullptr);
+            auto destroyExcluded = wil::scope_exit([&] {
+                RemovePropW(excluded, ZonedWindowProperties::PropertyExcludeFromAppZoneHistory);
+                FancyZonesWindowProperties::RemoveZoneIndexProperty(excluded);
+                if (excluded)
+                {
+                    DestroyWindow(excluded);
+                }
+            });
+            Assert::IsNotNull(excluded);
+
+            const auto layoutId = FancyZonesUtils::GuidFromString(L"{2FEC41DA-3A0B-4E31-9CE1-9473C65D99F2}").value();
+            const FancyZonesDataTypes::WorkAreaId workAreaId{
+                .monitorId = { .deviceId = { .id = L"history-opt-out-test" } },
+                .virtualDesktopId = GUID_NULL
+            };
+            const ZoneIndexSet zones{ 1 };
+            Assert::IsFalse(FancyZonesWindowProperties::IsExcludedFromAppZoneHistory(excluded));
+            Assert::IsTrue(history.SetAppLastZones(window, workAreaId, layoutId, zones));
+            Assert::IsTrue(history.GetAppLastZoneIndexSet(excluded, workAreaId, layoutId) == zones);
+            Assert::IsTrue(history.IsAnotherWindowOfApplicationInstanceZoned(excluded, workAreaId));
+            const auto originalHistory = history.GetFullAppZoneHistory();
+            const auto readFile = [&] {
+                std::ifstream stream(historyFile, std::ios::binary);
+                Assert::IsTrue(stream.is_open());
+                return std::string(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
+            };
+            const auto originalFile = readFile();
+
+            // Any nonzero scalar opts out, not just the recommended publisher value 1.
+            Assert::IsTrue(SetPropW(excluded, ZonedWindowProperties::PropertyExcludeFromAppZoneHistory,
+                                   reinterpret_cast<HANDLE>(2)) != FALSE);
+            Assert::IsTrue(FancyZonesWindowProperties::IsExcludedFromAppZoneHistory(excluded));
+            Assert::IsTrue(history.GetAppLastZoneIndexSet(excluded, workAreaId, layoutId).empty());
+            Assert::IsFalse(history.IsAnotherWindowOfApplicationInstanceZoned(excluded, workAreaId));
+            Assert::IsFalse(history.SetAppLastZones(excluded, workAreaId, layoutId, { 2 }));
+            Assert::IsFalse(history.RemoveAppLastZone(excluded, workAreaId, layoutId));
+            Assert::IsTrue(history.GetFullAppZoneHistory() == originalHistory);
+            Assert::IsTrue(readFile() == originalFile);
+
+            // Zone stamps remain independent of history participation.
+            Assert::IsTrue(FancyZonesWindowProperties::StampZoneIndexProperty(excluded, { 2 }));
+            Assert::IsTrue(FancyZonesWindowProperties::RetrieveZoneIndexProperty(excluded) == ZoneIndexSet{ 2 });
+            Assert::IsTrue(history.GetAppLastZoneIndexSet(window, workAreaId, layoutId) == zones);
+            Assert::IsTrue(history.SetAppLastZones(window, workAreaId, layoutId, { 3 }));
+            Assert::IsTrue(history.RemoveAppLastZone(window, workAreaId, layoutId));
+            Assert::IsTrue(history.GetAppLastZoneIndexSet(window, workAreaId, layoutId).empty());
+
+            // A window marked after zoning must not block an unmarked sibling either.
+            Assert::IsTrue(RemovePropW(excluded, ZonedWindowProperties::PropertyExcludeFromAppZoneHistory) != nullptr);
+            Assert::IsTrue(history.SetAppLastZones(excluded, workAreaId, layoutId, zones));
+            Assert::IsTrue(SetPropW(excluded, ZonedWindowProperties::PropertyExcludeFromAppZoneHistory,
+                                   reinterpret_cast<HANDLE>(1)) != FALSE);
+            Assert::IsFalse(history.IsAnotherWindowOfApplicationInstanceZoned(window, workAreaId));
+            Assert::IsTrue(history.SetAppLastZones(window, workAreaId, layoutId, { 3 }));
+            Assert::IsTrue(history.RemoveAppLastZone(window, workAreaId, layoutId));
+
+            // Ignore a marked handle even in a pre-existing bookkeeping slot for another PID.
+            auto markedHistory = originalHistory;
+            for (auto& [app, entries] : markedHistory)
+            {
+                entries[0].processIdToHandleMap = { { 0, excluded } };
+            }
+            history.SetAppZoneHistory(markedHistory);
+            Assert::IsTrue(FancyZonesWindowProperties::StampZoneIndexProperty(window, { 2 }));
+            Assert::IsTrue(history.RemoveAppLastZone(window, workAreaId, layoutId));
+            Assert::IsTrue(history.GetFullAppZoneHistory().empty());
+
+            Assert::IsTrue(RemovePropW(excluded, ZonedWindowProperties::PropertyExcludeFromAppZoneHistory) != nullptr);
+            Assert::IsFalse(FancyZonesWindowProperties::IsExcludedFromAppZoneHistory(excluded));
+            FancyZonesWindowProperties::RemoveZoneIndexProperty(excluded);
+            Assert::IsTrue(DestroyWindow(excluded) != FALSE);
+            destroyExcluded.release();
+            Assert::IsFalse(IsWindow(excluded) != FALSE);
+            FancyZonesWindowProperties::RemoveZoneIndexProperty(window);
+            Assert::IsTrue(DestroyWindow(window) != FALSE);
+            destroyWindow.release();
+            Assert::IsFalse(IsWindow(window) != FALSE);
         }
 
         TEST_METHOD (AppLastZoneNullWindow)

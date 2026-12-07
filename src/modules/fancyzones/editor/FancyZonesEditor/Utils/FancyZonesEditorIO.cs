@@ -167,6 +167,7 @@ namespace FancyZonesEditor.Utils
                     return new ParsingResult(false, FancyZonesEditor.Properties.Resources.Error_Parsing_Layout_Hotkeys_Message);
                 }
 
+                SetLayoutOptions(layoutHotkeys.LayoutOptions);
                 return new ParsingResult(true);
             }
             catch (Exception ex)
@@ -342,6 +343,30 @@ namespace FancyZonesEditor.Utils
                         Logger.LogError("Serialize quick layout keys error", ex);
                     }
                 }
+            }
+
+            hotkeys.LayoutOptions = new List<LayoutHotkeys.LayoutOptionWrapper>();
+            foreach (LayoutModel layout in MainWindowSettingsModel.AllModels)
+            {
+                if (!layout.IsFavorite && layout.Shortcut == null)
+                {
+                    continue;
+                }
+
+                var shortcut = layout.Shortcut;
+                hotkeys.LayoutOptions.Add(new LayoutHotkeys.LayoutOptionWrapper
+                {
+                    LayoutId = layout.OptionsId,
+                    Favorite = layout.IsFavorite,
+                    Shortcut = shortcut == null ? null : new LayoutHotkeys.LayoutShortcutWrapper
+                    {
+                        Win = shortcut.Win,
+                        Ctrl = shortcut.Ctrl,
+                        Alt = shortcut.Alt,
+                        Shift = shortcut.Shift,
+                        Code = shortcut.Code,
+                    },
+                });
             }
 
             try
@@ -776,6 +801,33 @@ namespace FancyZonesEditor.Utils
             }
 
             return true;
+        }
+
+        // Older files have no options list, which means no favorites or layout shortcuts.
+        private void SetLayoutOptions(List<LayoutHotkeys.LayoutOptionWrapper> options)
+        {
+            if (options == null)
+            {
+                return;
+            }
+
+            var models = new Dictionary<string, LayoutModel>(StringComparer.OrdinalIgnoreCase);
+            foreach (LayoutModel layout in MainWindowSettingsModel.AllModels)
+            {
+                models[layout.OptionsId] = layout;
+            }
+
+            foreach (var option in options)
+            {
+                if (option.LayoutId == null || !models.TryGetValue(option.LayoutId, out LayoutModel layout))
+                {
+                    continue;
+                }
+
+                var shortcut = option.Shortcut;
+                layout.IsFavorite = option.Favorite;
+                layout.Shortcut = shortcut == null || shortcut.Code == 0 ? null : new LayoutShortcut(shortcut.Win, shortcut.Ctrl, shortcut.Alt, shortcut.Shift, shortcut.Code);
+            }
         }
 
         private bool SetDefaultLayouts(List<DefaultLayouts.DefaultLayoutWrapper> layouts)

@@ -91,6 +91,19 @@ namespace FancyZonesEditor.Models
             UpdateLayout();
         }
 
+        // SwapZones
+        //  Swaps the numbers of two zones. Zone numbers are list positions, so this swaps list entries.
+        public void SwapZones(int first, int second)
+        {
+            if (first == second || first < 0 || second < 0 || first >= Zones.Count || second >= Zones.Count)
+            {
+                return;
+            }
+
+            (Zones[first], Zones[second]) = (Zones[second], Zones[first]);
+            UpdateLayout();
+        }
+
         public void ScaleLayout(double workAreaWidth, double workAreaHeight)
         {
             if (CanvasRect.Height == 0 || CanvasRect.Width == 0)

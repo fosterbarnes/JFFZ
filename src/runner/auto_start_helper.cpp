@@ -1,442 +1,162 @@
 #include "pch.h"
 #include "auto_start_helper.h"
 
+#include <filesystem>
+#include <shlobj.h>
 #include <Lmcons.h>
 
-#include <comdef.h>
-#include <taskschd.h>
-#include <sddl.h>
 #include <common/logger/logger.h>
 
-// Helper macros from wix.
-#define ExitOnFailure(x, s, ...) \
-    if (FAILED(x))               \
-    {                            \
-        Logger::error(s, ##__VA_ARGS__); \
-        goto LExit;              \
-    }
-#define ExitWithLastError(x, s, ...)       \
-    {                                      \
-        DWORD util_err = ::GetLastError(); \
-        x = HRESULT_FROM_WIN32(util_err);  \
-        if (!FAILED(x))                    \
-        {                                  \
-            x = E_FAIL;                    \
-        }                                  \
-        Logger::error(s, ##__VA_ARGS__);   \
-        goto LExit;                        \
-    }
-#define ExitFunction() \
-    {                  \
-        goto LExit;    \
-    }
-
-const DWORD USERNAME_DOMAIN_LEN = DNLEN + UNLEN + 2; // Domain Name + '\' + User Name + '\0'
-const DWORD USERNAME_LEN = UNLEN + 1; // User Name + '\0'
-
 #ifdef FANCY_ZONES_STANDALONE
-constexpr const wchar_t* AUTOSTART_TASK_FOLDER = L"\\FancyZones";
-constexpr const wchar_t* AUTOSTART_TASK_NAME_PREFIX = L"FancyZones autorun for ";
+constexpr const wchar_t* RUN_VALUE_NAME = L"FancyZones";
 #else
-constexpr const wchar_t* AUTOSTART_TASK_FOLDER = L"\\PowerToys";
-constexpr const wchar_t* AUTOSTART_TASK_NAME_PREFIX = L"Autorun for ";
+constexpr const wchar_t* RUN_VALUE_NAME = L"PowerToys";
 #endif
+constexpr const wchar_t* RUN_KEY = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run";
 
-// Builds the security descriptor (SDDL) used when registering the autorun task.
-// The task runs the PowerToys executable at logon, potentially elevated, so its
-// definition must not be writable by arbitrary local users. We grant full access
-// only to Local System, the Administrators group and the task's own user (so the
-// non-elevated runner can still enable/disable/delete its own task). We must never
-// grant write access to "Everyone", which would let any local user overwrite the
-// task's action and achieve local privilege escalation.
-static std::wstring get_auto_start_task_sddl()
+// Remove legacy Scheduled Task created by previous versions and manual shell:startup shortcut.
+static void cleanup_legacy_startup_entries()
 {
-    // Local System and Administrators always get full control.
-    std::wstring sddl = L"D:(A;;FA;;;SY)(A;;FA;;;BA)";
-
-    HANDLE hToken = NULL;
-    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken))
+    // Best-effort delete old Task Scheduler entry: \FancyZones\FancyZones autorun for <user> or \PowerToys\Autorun for <user>
+    // We intentionally do not fail if COM/task not present - this is migration only.
+    try
     {
-        BYTE tokenInfo[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
-        DWORD tokenInfoLength = 0;
-        if (GetTokenInformation(hToken, TokenUser, tokenInfo, sizeof(tokenInfo), &tokenInfoLength))
+        WCHAR username[UNLEN + 1]{};
+        DWORD len = UNLEN + 1;
+        if (GetUserNameW(username, &len) && len > 0)
         {
-            auto pTokenUser = reinterpret_cast<TOKEN_USER*>(tokenInfo);
-            LPWSTR stringSid = NULL;
-            if (ConvertSidToStringSidW(pTokenUser->User.Sid, &stringSid))
+            // Trim trailing null from GetUserName
+            std::wstring taskName;
+#ifdef FANCY_ZONES_STANDALONE
+            taskName = L"FancyZones autorun for ";
+#else
+            taskName = L"Autorun for ";
+#endif
+            taskName += username;
+            // Remove trailing nulls/spaces
+            while (!taskName.empty() && (taskName.back() == L'\0' || taskName.back() == L' '))
+                taskName.pop_back();
+
+            std::wstring taskPath;
+#ifdef FANCY_ZONES_STANDALONE
+            taskPath = L"\\FancyZones\\";
+#else
+            taskPath = L"\\PowerToys\\";
+#endif
+            taskPath += taskName;
+
+            // Use schtasks /Delete as simplest dependency-free way (no COM needed here)
+            std::wstring cmd = L"/Delete /TN \"" + taskPath + L"\" /F";
+            SHELLEXECUTEINFO sei{ sizeof(sei) };
+            sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
+            sei.lpFile = L"schtasks.exe";
+            sei.lpParameters = cmd.c_str();
+            sei.nShow = SW_HIDE;
+            if (ShellExecuteExW(&sei) && sei.hProcess)
             {
-                sddl += L"(A;;FA;;;";
-                sddl += stringSid;
-                sddl += L")";
-                LocalFree(stringSid);
-            }
-        }
-        CloseHandle(hToken);
-    }
-
-    return sddl;
-}
-
-bool create_auto_start_task_for_this_user(bool runElevated)
-{
-    HRESULT hr = S_OK;
-
-    WCHAR username_domain[USERNAME_DOMAIN_LEN];
-    WCHAR username[USERNAME_LEN];
-
-    std::wstring wstrTaskName;
-
-    ITaskService* pService = NULL;
-    ITaskFolder* pTaskFolder = NULL;
-    ITaskDefinition* pTask = NULL;
-    IRegistrationInfo* pRegInfo = NULL;
-    ITaskSettings* pSettings = NULL;
-    ITriggerCollection* pTriggerCollection = NULL;
-    IRegisteredTask* pRegisteredTask = NULL;
-
-    // ------------------------------------------------------
-    // Get the Domain/Username for the trigger.
-    if (!GetEnvironmentVariable(L"USERNAME", username, USERNAME_LEN))
-    {
-        ExitWithLastError(hr, "Getting username failed: {:x}", hr);
-    }
-    if (!GetEnvironmentVariable(L"USERDOMAIN", username_domain, USERNAME_DOMAIN_LEN))
-    {
-        ExitWithLastError(hr, "Getting the user's domain failed: {:x}", hr);
-    }
-    wcscat_s(username_domain, L"\\");
-    wcscat_s(username_domain, username);
-
-    // Task Name.
-    wstrTaskName = AUTOSTART_TASK_NAME_PREFIX;
-    wstrTaskName += username;
-
-    // Get the executable path passed to the custom action.
-    WCHAR wszExecutablePath[MAX_PATH];
-    GetModuleFileName(NULL, wszExecutablePath, MAX_PATH);
-
-    // ------------------------------------------------------
-    // Create an instance of the Task Service.
-    hr = CoCreateInstance(CLSID_TaskScheduler,
-                          NULL,
-                          CLSCTX_INPROC_SERVER,
-                          IID_ITaskService,
-                          reinterpret_cast<void**>(&pService));
-    ExitOnFailure(hr, "Failed to create an instance of ITaskService: {:x}", hr);
-
-    // Connect to the task service.
-    hr = pService->Connect(_variant_t(), _variant_t(), _variant_t(), _variant_t());
-    ExitOnFailure(hr, "ITaskService::Connect failed: {:x}", hr);
-
-    // ------------------------------------------------------
-    // Get the PowerToys task folder. Creates it if it doesn't exist.
-    hr = pService->GetFolder(_bstr_t(AUTOSTART_TASK_FOLDER), &pTaskFolder);
-    if (FAILED(hr))
-    {
-        // Folder doesn't exist. Get the Root folder and create the PowerToys subfolder.
-        ITaskFolder* pRootFolder = NULL;
-        hr = pService->GetFolder(_bstr_t(L"\\"), &pRootFolder);
-        ExitOnFailure(hr, "Cannot get Root Folder pointer: {:x}", hr);
-        hr = pRootFolder->CreateFolder(_bstr_t(AUTOSTART_TASK_FOLDER), _variant_t(L""), &pTaskFolder);
-        if (FAILED(hr))
-        {
-            pRootFolder->Release();
-            ExitOnFailure(hr, "Cannot create PowerToys task folder: {:x}", hr);
-        }
-    }
-
-    // If the task exists, just enable it.
-    {
-        IRegisteredTask* pExistingRegisteredTask = NULL;
-        hr = pTaskFolder->GetTask(_bstr_t(wstrTaskName.c_str()), &pExistingRegisteredTask);
-        if (SUCCEEDED(hr))
-        {
-            // Task exists, try enabling it.
-            hr = pExistingRegisteredTask->put_Enabled(VARIANT_TRUE);
-            pExistingRegisteredTask->Release();
-            if (SUCCEEDED(hr))
-            {
-                // Function enable. Sounds like a success.
-                ExitFunction();
+                WaitForSingleObject(sei.hProcess, 3000);
+                CloseHandle(sei.hProcess);
             }
         }
     }
-
-    // Create the task builder object to create the task.
-    hr = pService->NewTask(0, &pTask);
-    ExitOnFailure(hr, "Failed to create a task definition: {:x}", hr);
-
-    // ------------------------------------------------------
-    // Get the registration info for setting the identification.
-    hr = pTask->get_RegistrationInfo(&pRegInfo);
-    ExitOnFailure(hr, "Cannot get identification pointer: {:x}", hr);
-    hr = pRegInfo->put_Author(_bstr_t(username_domain));
-    ExitOnFailure(hr, "Cannot put identification info: {:x}", hr);
-
-    // ------------------------------------------------------
-    // Create the settings for the task
-    hr = pTask->get_Settings(&pSettings);
-    ExitOnFailure(hr, "Cannot get settings pointer: {:x}", hr);
-
-    hr = pSettings->put_StartWhenAvailable(VARIANT_FALSE);
-    ExitOnFailure(hr, "Cannot put_StartWhenAvailable setting info: {:x}", hr);
-    hr = pSettings->put_StopIfGoingOnBatteries(VARIANT_FALSE);
-    ExitOnFailure(hr, "Cannot put_StopIfGoingOnBatteries setting info: {:x}", hr);
-    hr = pSettings->put_ExecutionTimeLimit(_bstr_t(L"PT0S")); //Unlimited
-    ExitOnFailure(hr, "Cannot put_ExecutionTimeLimit setting info: {:x}", hr);
-    hr = pSettings->put_DisallowStartIfOnBatteries(VARIANT_FALSE);
-    ExitOnFailure(hr, "Cannot put_DisallowStartIfOnBatteries setting info: {:x}", hr);
-    hr = pSettings->put_Priority(4);
-    ExitOnFailure(hr, "Cannot put_Priority setting info : {:x}", hr);
-
-    // ------------------------------------------------------
-    // Get the trigger collection to insert the logon trigger.
-    hr = pTask->get_Triggers(&pTriggerCollection);
-    ExitOnFailure(hr, "Cannot get trigger collection: {:x}", hr);
-
-    // Add the logon trigger to the task.
+    catch (...)
     {
-        ITrigger* pTrigger = NULL;
-        ILogonTrigger* pLogonTrigger = NULL;
-        hr = pTriggerCollection->Create(TASK_TRIGGER_LOGON, &pTrigger);
-        ExitOnFailure(hr, "Cannot create the trigger: {:x}", hr);
-
-        hr = pTrigger->QueryInterface(
-            IID_ILogonTrigger, reinterpret_cast<void**>(&pLogonTrigger));
-        pTrigger->Release();
-        ExitOnFailure(hr, "QueryInterface call failed for ILogonTrigger: {:x}", hr);
-
-        hr = pLogonTrigger->put_Id(_bstr_t(L"Trigger1"));
-
-        // Timing issues may make explorer not be started when the task runs.
-        // Add a little delay to mitigate this.
-        hr = pLogonTrigger->put_Delay(_bstr_t(L"PT03S"));
-
-        // Define the user. The task will execute when the user logs on.
-        // The specified user must be a user on this computer.
-        hr = pLogonTrigger->put_UserId(_bstr_t(username_domain));
-        pLogonTrigger->Release();
-        ExitOnFailure(hr, "Cannot add user ID to logon trigger: {:x}", hr);
     }
 
-    // ------------------------------------------------------
-    // Add an Action to the task. This task will execute the path passed to this custom action.
+    // Delete manual shell:startup shortcut if user previously used workaround
+    try
     {
-        IActionCollection* pActionCollection = NULL;
-        IAction* pAction = NULL;
-        IExecAction* pExecAction = NULL;
-
-        // Get the task action collection pointer.
-        hr = pTask->get_Actions(&pActionCollection);
-        ExitOnFailure(hr, "Cannot get Task collection pointer: {:x}", hr);
-
-        // Create the action, specifying that it is an executable action.
-        hr = pActionCollection->Create(TASK_ACTION_EXEC, &pAction);
-        pActionCollection->Release();
-        ExitOnFailure(hr, "Cannot create the action: {:x}", hr);
-
-        // QI for the executable task pointer.
-        hr = pAction->QueryInterface(
-            IID_IExecAction, reinterpret_cast<void**>(&pExecAction));
-        pAction->Release();
-        ExitOnFailure(hr, "QueryInterface call failed for IExecAction: {:x}", hr);
-
-        // Set the path of the executable to PowerToys (passed as CustomActionData).
-        hr = pExecAction->put_Path(_bstr_t(wszExecutablePath));
-        pExecAction->Release();
-        ExitOnFailure(hr, "Cannot set path of executable: {:x}", hr);
-    }
-
-    // ------------------------------------------------------
-    // Create the principal for the task
-    {
-        IPrincipal* pPrincipal = NULL;
-        hr = pTask->get_Principal(&pPrincipal);
-        ExitOnFailure(hr, "Cannot get principal pointer: {:x}", hr);
-
-        // Set up principal information:
-        hr = pPrincipal->put_Id(_bstr_t(L"Principal1"));
-
-        hr = pPrincipal->put_UserId(_bstr_t(username_domain));
-
-        hr = pPrincipal->put_LogonType(TASK_LOGON_INTERACTIVE_TOKEN);
-
-        if (runElevated)
+        PWSTR startupPath = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Startup, 0, nullptr, &startupPath)) && startupPath)
         {
-            hr = pPrincipal->put_RunLevel(_TASK_RUNLEVEL::TASK_RUNLEVEL_HIGHEST);
+            std::filesystem::path p = startupPath;
+            CoTaskMemFree(startupPath);
+#ifdef FANCY_ZONES_STANDALONE
+            p /= L"FancyZones.lnk";
+#else
+            p /= L"PowerToys.lnk";
+#endif
+            std::error_code ec;
+            std::filesystem::remove(p, ec);
         }
-        else
-        {
-            hr = pPrincipal->put_RunLevel(_TASK_RUNLEVEL::TASK_RUNLEVEL_LUA);
-        }
-        pPrincipal->Release();
-        ExitOnFailure(hr, "Cannot put principal run level: {:x}", hr);
     }
-    // ------------------------------------------------------
-    //  Save the task in the PowerToys folder.
+    catch (...)
     {
-        std::wstring sddl = get_auto_start_task_sddl();
-        _variant_t taskSecurityDescriptor = sddl.c_str();
-        hr = pTaskFolder->RegisterTaskDefinition(
-            _bstr_t(wstrTaskName.c_str()),
-            pTask,
-            TASK_CREATE_OR_UPDATE,
-            _variant_t(username_domain),
-            _variant_t(),
-            TASK_LOGON_INTERACTIVE_TOKEN,
-            taskSecurityDescriptor,
-            &pRegisteredTask);
-        ExitOnFailure(hr, "Error saving the Task : {:x}", hr);
     }
-
-LExit:
-    if (pService)
-        pService->Release();
-    if (pTaskFolder)
-        pTaskFolder->Release();
-    if (pTask)
-        pTask->Release();
-    if (pRegInfo)
-        pRegInfo->Release();
-    if (pSettings)
-        pSettings->Release();
-    if (pTriggerCollection)
-        pTriggerCollection->Release();
-    if (pRegisteredTask)
-        pRegisteredTask->Release();
-
-    return (SUCCEEDED(hr));
 }
 
-bool delete_auto_start_task_for_this_user()
+static std::wstring get_current_executable_quoted()
 {
-    HRESULT hr = S_OK;
-
-    WCHAR username[USERNAME_LEN];
-    std::wstring wstrTaskName;
-
-    ITaskService* pService = NULL;
-    ITaskFolder* pTaskFolder = NULL;
-
-    // ------------------------------------------------------
-    // Get the Username for the task.
-    if (!GetEnvironmentVariable(L"USERNAME", username, USERNAME_LEN))
-    {
-        ExitWithLastError(hr, "Getting username failed: {:x}", hr);
-    }
-
-    // Task Name.
-    wstrTaskName = AUTOSTART_TASK_NAME_PREFIX;
-    wstrTaskName += username;
-
-    // ------------------------------------------------------
-    // Create an instance of the Task Service.
-    hr = CoCreateInstance(CLSID_TaskScheduler,
-                          NULL,
-                          CLSCTX_INPROC_SERVER,
-                          IID_ITaskService,
-                          reinterpret_cast<void**>(&pService));
-    ExitOnFailure(hr, "Failed to create an instance of ITaskService: {:x}", hr);
-
-    // Connect to the task service.
-    hr = pService->Connect(_variant_t(), _variant_t(), _variant_t(), _variant_t());
-    ExitOnFailure(hr, "ITaskService::Connect failed: {:x}", hr);
-
-    // ------------------------------------------------------
-    // Get the PowerToys task folder.
-    hr = pService->GetFolder(_bstr_t(AUTOSTART_TASK_FOLDER), &pTaskFolder);
-    if (FAILED(hr))
-    {
-        // Folder doesn't exist. No need to disable a non-existing task.
-        hr = S_OK;
-        ExitFunction();
-    }
-
-    // ------------------------------------------------------
-    // If the task exists, disable.
-    {
-        IRegisteredTask* pExistingRegisteredTask = NULL;
-        hr = pTaskFolder->GetTask(_bstr_t(wstrTaskName.c_str()), &pExistingRegisteredTask);
-        if (SUCCEEDED(hr))
-        {
-            // Task exists, try disabling it.
-            hr = pTaskFolder->DeleteTask(_bstr_t(wstrTaskName.c_str()), 0);
-        }
-    }
-
-LExit:
-    if (pService)
-        pService->Release();
-    if (pTaskFolder)
-        pTaskFolder->Release();
-
-    return (SUCCEEDED(hr));
+    WCHAR path[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring quoted = L"\"";
+    quoted += path;
+    quoted += L"\"";
+    return quoted;
 }
 
 bool is_auto_start_task_active_for_this_user()
 {
-    HRESULT hr = S_OK;
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, RUN_KEY, 0, KEY_READ, &hKey) != ERROR_SUCCESS)
+        return false;
 
-    WCHAR username[USERNAME_LEN];
-    std::wstring wstrTaskName;
+    DWORD type = 0;
+    WCHAR buf[MAX_PATH * 2]{};
+    DWORD cb = sizeof(buf);
+    LONG res = RegQueryValueExW(hKey, RUN_VALUE_NAME, nullptr, &type, reinterpret_cast<BYTE*>(buf), &cb);
+    RegCloseKey(hKey);
+    return res == ERROR_SUCCESS && type == REG_SZ;
+}
 
-    ITaskService* pService = NULL;
-    ITaskFolder* pTaskFolder = NULL;
+bool create_auto_start_task_for_this_user(bool /*runElevated*/)
+{
+    // runElevated is ignored for Run key - startup always runs as current user (no UAC prompt).
+    // This is the correct simple behavior for a tray app.
+    cleanup_legacy_startup_entries();
 
-    // ------------------------------------------------------
-    // Get the Username for the task.
-    if (!GetEnvironmentVariable(L"USERNAME", username, USERNAME_LEN))
+    std::wstring quoted = get_current_executable_quoted();
+
+    HKEY hKey = nullptr;
+    LONG res = RegCreateKeyExW(HKEY_CURRENT_USER, RUN_KEY, 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr);
+    if (res != ERROR_SUCCESS)
     {
-        ExitWithLastError(hr, "Getting username failed: {:x}", hr);
+        Logger::error(L"create_auto_start_task: RegCreateKeyEx failed {}", res);
+        return false;
     }
 
-    // Task Name.
-    wstrTaskName = AUTOSTART_TASK_NAME_PREFIX;
-    wstrTaskName += username;
+    // Include null terminator in REG_SZ
+    DWORD cb = static_cast<DWORD>((quoted.size() + 1) * sizeof(wchar_t));
+    res = RegSetValueExW(hKey, RUN_VALUE_NAME, 0, REG_SZ, reinterpret_cast<const BYTE*>(quoted.c_str()), cb);
+    RegCloseKey(hKey);
 
-    // ------------------------------------------------------
-    // Create an instance of the Task Service.
-    hr = CoCreateInstance(CLSID_TaskScheduler,
-                          NULL,
-                          CLSCTX_INPROC_SERVER,
-                          IID_ITaskService,
-                          reinterpret_cast<void**>(&pService));
-    ExitOnFailure(hr, "Failed to create an instance of ITaskService: {:x}", hr);
-
-    // Connect to the task service.
-    hr = pService->Connect(_variant_t(), _variant_t(), _variant_t(), _variant_t());
-    ExitOnFailure(hr, "ITaskService::Connect failed: {:x}", hr);
-
-    // ------------------------------------------------------
-    // Get the PowerToys task folder.
-    hr = pService->GetFolder(_bstr_t(AUTOSTART_TASK_FOLDER), &pTaskFolder);
-    ExitOnFailure(hr, "ITaskFolder doesn't exist: {:x}", hr);
-
-    // ------------------------------------------------------
-    // If the task exists, disable.
+    if (res != ERROR_SUCCESS)
     {
-        IRegisteredTask* pExistingRegisteredTask = NULL;
-        hr = pTaskFolder->GetTask(_bstr_t(wstrTaskName.c_str()), &pExistingRegisteredTask);
-        if (SUCCEEDED(hr))
-        {
-            // Task exists, get its value.
-            VARIANT_BOOL is_enabled;
-            hr = pExistingRegisteredTask->get_Enabled(&is_enabled);
-            pExistingRegisteredTask->Release();
-            if (SUCCEEDED(hr))
-            {
-                // Got the value. Return it.
-                hr = (is_enabled == VARIANT_TRUE) ? S_OK : E_FAIL; // Fake success or fail to return the value.
-                ExitFunction();
-            }
-        }
+        Logger::error(L"create_auto_start_task: RegSetValueEx failed {}", res);
+        return false;
     }
 
-LExit:
-    if (pService)
-        pService->Release();
-    if (pTaskFolder)
-        pTaskFolder->Release();
+    Logger::info(L"Auto-start enabled via HKCU\\{}\\{}", RUN_KEY, RUN_VALUE_NAME);
+    return true;
+}
 
-    return (SUCCEEDED(hr));
+bool delete_auto_start_task_for_this_user()
+{
+    cleanup_legacy_startup_entries();
+
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, RUN_KEY, 0, KEY_WRITE, &hKey) != ERROR_SUCCESS)
+        return true; // already gone
+
+    LONG res = RegDeleteValueW(hKey, RUN_VALUE_NAME);
+    RegCloseKey(hKey);
+
+    if (res == ERROR_SUCCESS || res == ERROR_FILE_NOT_FOUND)
+    {
+        Logger::info(L"Auto-start disabled via HKCU\\{}\\{}", RUN_KEY, RUN_VALUE_NAME);
+        return true;
+    }
+
+    Logger::error(L"delete_auto_start_task: RegDeleteValue failed {}", res);
+    return false;
 }

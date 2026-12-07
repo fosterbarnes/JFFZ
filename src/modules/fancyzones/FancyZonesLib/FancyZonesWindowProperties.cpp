@@ -125,6 +125,11 @@ void FancyZonesWindowProperties::SetTabSortKeyWithinZone(HWND window, std::optio
     }
 }
 
+bool FancyZonesWindowProperties::IsExcludedFromAppZoneHistory(HWND window)
+{
+    return ::GetPropW(window, ZonedWindowProperties::PropertyExcludeFromAppZoneHistory) != nullptr;
+}
+
 bool FancyZonesWindowProperties::IsLaunchedByWorkspaces(HWND window)
 {
     HANDLE handle = ::GetProp(window, WorkspacesWindowProperties::Properties::LaunchedByWorkspacesID);

@@ -28,6 +28,7 @@ namespace NonLocalizable
     const wchar_t OpenWindowOnActiveMonitorID[] = L"fancyzones_openWindowOnActiveMonitor";
     const wchar_t RestoreSizeID[] = L"fancyzones_restoreSize";
     const wchar_t QuickLayoutSwitch[] = L"fancyzones_quickLayoutSwitch";
+    const wchar_t QuickLayoutSwitchModifiersID[] = L"fancyzones_quickLayoutSwitchModifiers";
     const wchar_t FlashZonesOnQuickSwitch[] = L"fancyzones_flashZonesOnQuickSwitch";
     const wchar_t UseCursorPosEditorStartupScreenID[] = L"use_cursorpos_editor_startupscreen";
     const wchar_t ShowOnAllMonitorsID[] = L"fancyzones_show_on_all_monitors";
@@ -47,6 +48,14 @@ namespace NonLocalizable
     const wchar_t PrevTabHotkeyID[] = L"fancyzones_prevTab_hotkey";
     const wchar_t MonitorRotationID[] = L"fancyzones_monitorRotation";
     const wchar_t MonitorRotationHotkeyID[] = L"fancyzones_monitorRotation_hotkey";
+    const wchar_t LayoutCyclingID[] = L"fancyzones_layoutCycling";
+    const wchar_t LayoutCyclingFavoritesOnlyID[] = L"fancyzones_layoutCyclingFavoritesOnly";
+    const wchar_t NextLayoutHotkeyID[] = L"fancyzones_nextLayout_hotkey";
+    const wchar_t PrevLayoutHotkeyID[] = L"fancyzones_prevLayout_hotkey";
+    const wchar_t ZoneMovingID[] = L"fancyzones_zoneMoving";
+    const wchar_t ZoneMovingAcrossMonitorsID[] = L"fancyzones_zoneMovingAcrossMonitors";
+    const wchar_t NextZoneHotkeyID[] = L"fancyzones_nextZone_hotkey";
+    const wchar_t PrevZoneHotkeyID[] = L"fancyzones_prevZone_hotkey";
     const wchar_t ExcludedAppsID[] = L"fancyzones_excluded_apps";
     const wchar_t ZoneHighlightOpacityID[] = L"fancyzones_highlight_opacity";
     const wchar_t ShowZoneNumberID[] = L"fancyzones_showZoneNumber";
@@ -127,10 +136,23 @@ void FancyZonesSettings::LoadSettings()
         SetBoolFlag(values, NonLocalizable::MakeDraggedWindowTransparentID, SettingId::MakeDraggedWindowsTransparent, m_settings.makeDraggedWindowTransparent);
         SetBoolFlag(values, NonLocalizable::WindowSwitchingToggleID, SettingId::WindowSwitching, m_settings.windowSwitching);
         SetBoolFlag(values, NonLocalizable::MonitorRotationID, SettingId::MonitorRotation, m_settings.monitorRotation);
+        SetBoolFlag(values, NonLocalizable::LayoutCyclingID, SettingId::LayoutCycling, m_settings.layoutCycling);
+        SetBoolFlag(values, NonLocalizable::LayoutCyclingFavoritesOnlyID, SettingId::LayoutCyclingFavoritesOnly, m_settings.layoutCyclingFavoritesOnly);
+        SetBoolFlag(values, NonLocalizable::ZoneMovingID, SettingId::ZoneMoving, m_settings.zoneMoving);
+        SetBoolFlag(values, NonLocalizable::ZoneMovingAcrossMonitorsID, SettingId::ZoneMovingAcrossMonitors, m_settings.zoneMovingAcrossMonitors);
         SetBoolFlag(values, NonLocalizable::SystemThemeID, SettingId::SystemTheme, m_settings.systemTheme);
         SetBoolFlag(values, NonLocalizable::ShowZoneNumberID, SettingId::ShowZoneNumber, m_settings.showZoneNumber);
         SetBoolFlag(values, NonLocalizable::AllowChildWindowSnapID, SettingId::AllowSnapChildWindows, m_settings.allowSnapChildWindows);
         SetBoolFlag(values, NonLocalizable::DisableRoundCornersOnSnapping, SettingId::DisableRoundCornersOnSnapping, m_settings.disableRoundCorners);
+
+        // Zero would make bare number keys switch layouts, so only 1..7 (Win, Ctrl, Alt combinations) is accepted.
+        if (auto val = values.get_int_value(NonLocalizable::QuickLayoutSwitchModifiersID))
+        {
+            if (*val >= 1 && *val <= 7)
+            {
+                m_settings.quickLayoutSwitchModifiers = *val;
+            }
+        }
 
         // colors
         if (auto val = values.get_string_value(NonLocalizable::ZoneColorID))
@@ -216,6 +238,46 @@ void FancyZonesSettings::LoadSettings()
             {
                 m_settings.monitorRotationHotkey = PowerToysSettings::HotkeyObject::from_json(*val);
                 NotifyObservers(SettingId::MonitorRotationHotkey);
+            }
+        }
+
+        if (const auto val = values.get_json(NonLocalizable::NextLayoutHotkeyID))
+        {
+            auto hotkey = PowerToysSettings::HotkeyObject::from_json(*val);
+            if (m_settings.nextLayoutHotkey.get_modifiers() != hotkey.get_modifiers() || m_settings.nextLayoutHotkey.get_key() != hotkey.get_key() || m_settings.nextLayoutHotkey.get_code() != hotkey.get_code())
+            {
+                m_settings.nextLayoutHotkey = std::move(hotkey);
+                NotifyObservers(SettingId::NextLayoutHotkey);
+            }
+        }
+
+        if (const auto val = values.get_json(NonLocalizable::PrevLayoutHotkeyID))
+        {
+            auto hotkey = PowerToysSettings::HotkeyObject::from_json(*val);
+            if (m_settings.prevLayoutHotkey.get_modifiers() != hotkey.get_modifiers() || m_settings.prevLayoutHotkey.get_key() != hotkey.get_key() || m_settings.prevLayoutHotkey.get_code() != hotkey.get_code())
+            {
+                m_settings.prevLayoutHotkey = std::move(hotkey);
+                NotifyObservers(SettingId::PrevLayoutHotkey);
+            }
+        }
+
+        if (const auto val = values.get_json(NonLocalizable::NextZoneHotkeyID))
+        {
+            auto hotkey = PowerToysSettings::HotkeyObject::from_json(*val);
+            if (m_settings.nextZoneHotkey.get_modifiers() != hotkey.get_modifiers() || m_settings.nextZoneHotkey.get_key() != hotkey.get_key() || m_settings.nextZoneHotkey.get_code() != hotkey.get_code())
+            {
+                m_settings.nextZoneHotkey = std::move(hotkey);
+                NotifyObservers(SettingId::NextZoneHotkey);
+            }
+        }
+
+        if (const auto val = values.get_json(NonLocalizable::PrevZoneHotkeyID))
+        {
+            auto hotkey = PowerToysSettings::HotkeyObject::from_json(*val);
+            if (m_settings.prevZoneHotkey.get_modifiers() != hotkey.get_modifiers() || m_settings.prevZoneHotkey.get_key() != hotkey.get_key() || m_settings.prevZoneHotkey.get_code() != hotkey.get_code())
+            {
+                m_settings.prevZoneHotkey = std::move(hotkey);
+                NotifyObservers(SettingId::PrevZoneHotkey);
             }
         }
 

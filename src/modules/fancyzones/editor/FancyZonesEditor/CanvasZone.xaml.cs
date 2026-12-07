@@ -25,6 +25,7 @@ namespace FancyZonesEditor
         public CanvasZone()
         {
             InitializeComponent();
+            ContextMenu = ZoneNumberMenu.Create(() => Model.Zones.Count, () => ZoneIndex, (number) => Model.SwapZones(ZoneIndex, number));
             Canvas.SetZIndex(this, zIndex++);
             SizeChanged += CanvasZone_SizeChanged;
         }

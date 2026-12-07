@@ -223,7 +223,7 @@ Tip: For templates, use the type name (e.g., 'focus', 'columns', 'rows', 'grid',
     <value>=== Layout Hotkeys ===</value>
   </data>
   <data name="get_hotkeys_instruction" xml:space="preserve">
-    <value>Press Win + Ctrl + Alt + &lt;number&gt; to switch layouts:</value>
+    <value>Press the layout switch modifier keys + &lt;number&gt; to switch layouts:</value>
   </data>
 
   <!-- EditorParametersRefresh -->

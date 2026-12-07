@@ -469,7 +469,7 @@ static HICON get_icon(Theme theme)
     std::wstring icon_path = get_module_folderpath();
 #ifdef FANCY_ZONES_STANDALONE
     (void)theme;
-    icon_path += L"\\svgs\\FancyZones.ico";
+    icon_path += L"\\svgs\\icon.ico";
 #else
     if (theme == Theme::Dark)
     {

@@ -48,6 +48,8 @@ namespace FancyZonesEditor
                     canvas.RestoreTo((CanvasLayoutModel)layoutToRestore);
                     canvas.InitTemplateZones();
                 }
+
+                layoutToRestore.Shortcut = _backup.Shortcut;
             }
 
             if (_hotkeyBackup != null)

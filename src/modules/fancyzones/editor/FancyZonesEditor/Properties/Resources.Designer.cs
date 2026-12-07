@@ -277,6 +277,15 @@ namespace FancyZonesEditor.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Set zone number.
+        /// </summary>
+        public static string Set_Zone_Number {
+            get {
+                return ResourceManager.GetString("Set_Zone_Number", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Dimensions.
         /// </summary>
         public static string Dimensions {
@@ -764,14 +773,59 @@ namespace FancyZonesEditor.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Layout shortcut.
+        ///   Looks up a localized string similar to Number key.
         /// </summary>
         public static string QuickKey_Title {
             get {
                 return ResourceManager.GetString("QuickKey_Title", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Shortcut.
+        /// </summary>
+        public static string LayoutShortcut_Title {
+            get {
+                return ResourceManager.GetString("LayoutShortcut_Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Applies this layout to the monitor under the mouse pointer. Click the box, then press a key with Win, Ctrl, Alt, or Shift. Backspace clears it..
+        /// </summary>
+        public static string LayoutShortcut_Description {
+            get {
+                return ResourceManager.GetString("LayoutShortcut_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to None.
+        /// </summary>
+        public static string LayoutShortcut_None {
+            get {
+                return ResourceManager.GetString("LayoutShortcut_None", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Clear shortcut.
+        /// </summary>
+        public static string LayoutShortcut_Clear {
+            get {
+                return ResourceManager.GetString("LayoutShortcut_Clear", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Favorite.
+        /// </summary>
+        public static string Favorite {
+            get {
+                return ResourceManager.GetString("Favorite", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Reset layout.
         /// </summary>
