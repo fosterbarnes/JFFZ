@@ -386,3 +386,4 @@ docs/superpowers/
 .version/versionBuild
 .installer/Output/
 build.*.binlog
+desktop.ini
