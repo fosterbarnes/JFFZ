@@ -21,8 +21,11 @@ $iconIco = "$iconDir\icon.ico"
 $wizardSmallPng = "$iconDir\installer-wizard-small.png"
 $wizardLargePng = "$iconDir\installer-wizard-large.png"
 $appPublisher = 'fosterbarnes'
-$appURL = "https://github.com/$appPublisher/$projectName"
-$ghRepo = "$appPublisher/$projectName"
+# The GitHub repo is JFFZ; $projectName stays JustFuckingFancyZones because the installer AppId
+# and asset names use it, and changing them would install beside the existing copy.
+$repoName = 'JFFZ'
+$appURL = "https://github.com/$appPublisher/$repoName"
+$ghRepo = "$appPublisher/$repoName"
 $versionContents = ([IO.File]::ReadAllText($version) -split '\r?\n')[0].Trim()
 $versionTagContents = if (Test-Path -LiteralPath $versionTag) { ([IO.File]::ReadAllText($versionTag)).Trim() } else { '' }
 $tag = if ($versionTagContents) { $versionTagContents } else { "v$versionContents" }
